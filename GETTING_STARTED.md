@@ -15,7 +15,7 @@ The [README](../README.md) covers the same ground in more depth;
 
 ## 2. Install
 
-Module, SPM product and pod are all named `AvafliSDK`.
+Module and SPM product are both named `AvafliSDK`. Swift Package Manager is the only supported install.
 
 **Swift Package Manager** — Xcode: *File → Add Package Dependencies…* →
 `https://github.com/AVAFLI/avafli_ios_sdk.git` → *Up to Next Major Version*
@@ -23,12 +23,6 @@ from `3.3.3` → add `AvafliSDK` to your app target. Or:
 
 ```swift
 .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.3")
-```
-
-**CocoaPods**
-
-```ruby
-pod 'AvafliSDK', '~> 3.3'
 ```
 
 ## 3. Configure

@@ -5,7 +5,6 @@
 [![Platform](https://img.shields.io/badge/platform-iOS%2015.0%2B-blue.svg)](https://developer.apple.com/ios/)
 [![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange.svg)](https://swift.org)
 [![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen.svg)](https://swift.org/package-manager/)
-[![CocoaPods](https://img.shields.io/badge/CocoaPods-3.3.3-red.svg)](https://cocoapods.org/pods/AvafliSDK)
 
 Avafli adds a daily-entry sweepstakes to your app. A bottom drawer opens itself
 on the first app-open of each day, claims the user's entries automatically and
@@ -48,7 +47,7 @@ HTTPS; no other network permissions or entitlements are required.
 
 ## 2. Install
 
-The Swift module, SPM product and CocoaPods pod are all named **`AvafliSDK`**.
+The Swift module and SPM product are both named **`AvafliSDK`**. Swift Package Manager is the only supported install (CocoaPods Trunk became read-only in December 2026 and no longer accepts releases).
 
 ### Swift Package Manager
 
@@ -65,16 +64,6 @@ dependencies: [
 targets: [
     .target(name: "MyApp", dependencies: ["AvafliSDK"])
 ]
-```
-
-### CocoaPods
-
-```ruby
-pod 'AvafliSDK', '~> 3.3'
-```
-
-```bash
-pod install
 ```
 
 ## 3. Configure
