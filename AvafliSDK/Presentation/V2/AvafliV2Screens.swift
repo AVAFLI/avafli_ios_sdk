@@ -38,9 +38,15 @@ struct AvafliV2ExperienceRoot: View {
                 // Dimmed host app behind the drawer.
                 Color.black.opacity(drawerAppeared ? 0.45 : 0)
                     .ignoresSafeArea()
+                // 3.3.4: the DASHBOARD drawer is content-sized — exactly header +
+                // prize card + rail + come-back bar + pinned footer — capped at
+                // 90% of the screen. A tall phone gets a shorter drawer with no
+                // void under the legal links; a short one gets the cap, the body
+                // scrolls and GOT IT stays pinned. Every other screen keeps the
+                // fixed 90% it is designed around.
                 drawerContent
                     .frame(maxWidth: .infinity)
-                    .frame(height: geo.size.height * 0.90)
+                    .modifier(AvafliV2DrawerHeight(cap: geo.size.height * 0.90, contentSized: dashboardContentSized))
                     .background(AvafliV2Color.gunmetal)
                     .clipShape(AvafliV2TopRoundedShape(radius: 30))
                     .offset(y: drawerAppeared ? 0 : geo.size.height)
@@ -101,9 +107,16 @@ struct AvafliV2ExperienceRoot: View {
         }
     }
 
+    /// The dashboard sizes the drawer to its content (see body); the full-bleed
+    /// colour inside the ZStack would otherwise force the proposed height.
+    private var dashboardContentSized: Bool {
+        if case .streak = viewModel.state { return true }
+        return false
+    }
+
     @ViewBuilder private var drawerContent: some View {
         ZStack {
-            AvafliV2Color.gunmetal
+            if !dashboardContentSized { AvafliV2Color.gunmetal }
 
             switch viewModel.state {
             case .loading:
@@ -921,67 +934,85 @@ struct AvafliV2DashboardView: View {
         return entries
     }
 
+    /// Prize card → rail → come-back bar (everything above the pinned footer).
+    @ViewBuilder private var scrollBody: some View {
+            VStack(spacing: 15) {
+                if showVerifyEmailChip, let onVerifyEmailTap {
+                    AvafliV2VerifyEmailChip(accent: accent, onTap: onVerifyEmailTap)
+                        .padding(.horizontal, 22)
+                }
+                if showWinnerBanner, giveaway?.latestWinner != nil, let onWinnerTap {
+                    AvafliV2WinnerBanner(onTap: onWinnerTap)
+                }
+                AvafliV2PrizeCard(
+                    accent: accent,
+                    streakDay: preReveal ? max(streakDay - 1, 1) : streakDay,
+                    totalEntries: totalEntries,
+                    prizeImageUrl: giveaway?.prizeImageUrl,
+                    prizeValue: Int(giveaway?.prizeValue ?? 0),
+                    prizeDescription: giveaway?.prizeDescription ?? "",
+                    visitMode: visitMode,
+                    sponsorDisclosure: giveaway?.sponsorDisclosureLine
+                )
+                .padding(.horizontal, 22)
+
+                AvafliV2StreakRail(
+                    accent: accent,
+                    entries: railEntries,
+                    activeID: "day-\(streakDay)",
+                    visitMode: visitMode
+                )
+
+                AvafliV2ComeBackBar(
+                    accent: accent,
+                    nextEntries: nextEntries,
+                    visitMode: visitMode,
+                    // Celebration open: the bar's FIRST visible frame is
+                    // the toast — "YOU'RE IN!" on Day 1, "YOU'RE ON A
+                    // ROLL!" on Day 2+ — which holds a beat and slides
+                    // once to the resting pitch. Non-celebration opens
+                    // rest on the pitch with no toast.
+                    celebrating: pendingClaimEntries != nil,
+                    firstDay: streakDay <= 1,
+                    claimedEntries: pendingClaimEntries ?? entriesToday
+                )
+            }
+    }
+
     var body: some View {
         VStack(spacing: 15) {
             AvafliV2TabGrabber().padding(.top, 15)
             AvafliV2Header(logoUrl: logoUrl, onInfo: onInfo, onClose: onClose)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 15) {
-                    if showVerifyEmailChip, let onVerifyEmailTap {
-                        AvafliV2VerifyEmailChip(accent: accent, onTap: onVerifyEmailTap)
-                            .padding(.horizontal, 22)
-                    }
-                    if showWinnerBanner, giveaway?.latestWinner != nil, let onWinnerTap {
-                        AvafliV2WinnerBanner(onTap: onWinnerTap)
-                    }
-                    AvafliV2PrizeCard(
-                        accent: accent,
-                        streakDay: preReveal ? max(streakDay - 1, 1) : streakDay,
-                        totalEntries: totalEntries,
-                        prizeImageUrl: giveaway?.prizeImageUrl,
-                        prizeValue: Int(giveaway?.prizeValue ?? 0),
-                        prizeDescription: giveaway?.prizeDescription ?? "",
-                        visitMode: visitMode,
-                        sponsorDisclosure: giveaway?.sponsorDisclosureLine
-                    )
-                    .padding(.horizontal, 22)
-
-                    AvafliV2StreakRail(
-                        accent: accent,
-                        entries: railEntries,
-                        activeID: "day-\(streakDay)",
-                        visitMode: visitMode
-                    )
-
-                    AvafliV2ComeBackBar(
-                        accent: accent,
-                        nextEntries: nextEntries,
-                        visitMode: visitMode,
-                        // Celebration open: the bar's FIRST visible frame is
-                        // the toast — "YOU'RE IN!" on Day 1, "YOU'RE ON A
-                        // ROLL!" on Day 2+ — which holds a beat and slides
-                        // once to the resting pitch. Non-celebration opens
-                        // rest on the pitch with no toast.
-                        celebrating: pendingClaimEntries != nil,
-                        firstDay: streakDay <= 1,
-                        claimedEntries: pendingClaimEntries ?? entriesToday
-                    )
-
-                    VStack(spacing: 6) {
-                        // Always GOT IT (Slice prototype) — the celebration
-                        // plays on its own; the pill only ever closes.
-                        AvafliV2PillButton(accent: accent, title: "GOT IT") { onClose() }
-                            .padding(.horizontal, 30)
-                        AvafliV2LegalLinks(rulesUrl: rulesUrl)
-                    }
-                    .padding(.bottom, 24)
+            // 3.3.4: scroll only when needed. ViewThatFits (iOS 16+) lays the
+            // body out at its natural height when it fits under the cap — so
+            // the view, and the drawer around it, is content-sized — and falls
+            // back to a ScrollView that takes what is left when the screen is
+            // shorter. The footer below stays pinned either way. iOS 15 keeps
+            // the always-scrolling body.
+            if #available(iOS 16.0, *) {
+                ViewThatFits(in: .vertical) {
+                    scrollBody.fixedSize(horizontal: false, vertical: true)
+                    ScrollView(showsIndicators: false) { scrollBody }
                 }
+            } else {
+                ScrollView(showsIndicators: false) { scrollBody }
             }
+
+            // Pinned footer (3.3.4): outside the scroll region.
+            VStack(spacing: 6) {
+                // Always GOT IT (Slice prototype) — the celebration plays on
+                // its own; the pill only ever closes.
+                AvafliV2PillButton(accent: accent, title: "GOT IT") { onClose() }
+                    .padding(.horizontal, 30)
+                AvafliV2LegalLinks(rulesUrl: rulesUrl)
+            }
+            .padding(.bottom, 24)
         }
         .background(AvafliV2Color.gunmetal)
     }
 }
+
 
 // MARK: - Verify-email chip (soft gate)
 
@@ -1449,5 +1480,45 @@ struct AvafliV2CodeEntryView: View {
                 .multilineTextAlignment(.center)
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Drawer height (3.3.4)
+
+/// Fixed `cap` for every screen except the dashboard, which is content-sized
+/// up to `cap` (iOS 16+; iOS 15 keeps the fixed height). NOTE: `.frame(maxHeight:)`
+/// is NOT usable for this — it stretches a flexible child up to the max, the
+/// way `.frame(maxWidth: .infinity)` does — hence the Layout below.
+struct AvafliV2DrawerHeight: ViewModifier {
+    let cap: CGFloat
+    let contentSized: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if contentSized, #available(iOS 16.0, *) {
+            AvafliV2CapHeight(cap: cap) { content }
+        } else {
+            content.frame(height: cap)
+        }
+    }
+}
+
+/// Proposes `cap` to its single child and sizes itself to min(child, cap):
+/// the dashboard (ViewThatFits body + pinned footer) answers with its natural
+/// height when that fits, or fills the cap and scrolls when it does not.
+@available(iOS 16.0, *)
+struct AvafliV2CapHeight: Layout {
+    let cap: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let height = min(proposal.height ?? cap, cap)
+        let size = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+        return CGSize(width: proposal.width ?? size.width, height: min(size.height, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(at: bounds.origin, anchor: .topLeading,
+                    proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }

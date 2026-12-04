@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.4 — 2026-12-04
+
+### Fixed
+- **The dashboard drawer is content-sized.** It was a fixed 90% of the screen, which left a void under the legal links on tall phones and scrolled GOT IT below the fold on short ones. The dashboard drawer is now exactly header + prize card + rail + come-back bar + footer, capped at 90% of the screen; when the screen is shorter the body scrolls and GOT IT stays pinned (iOS 16+ via `ViewThatFits` and a cap-height `Layout`; iOS 15 keeps the fixed 90%). The capture and claim screens keep the fixed drawer they are designed around.
+
 ## 3.3.3 — 2026-12-04
 
 ### Fixed
