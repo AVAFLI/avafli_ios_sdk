@@ -177,6 +177,14 @@ final class AvafliV2ClaimTests: XCTestCase {
         )
     }
 
+    func testCountPrizeTakesNoArticle() {
+        XCTAssertEqual(AvafliV2PrizeText.stripHeadline(description: "5,000 GEMS", value: 5000), "Win 5,000 GEMS")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "100+ Spins"), "Win 100+ Spins")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "A Trip to Italy"), "Win A Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "4K TV"), "Win a 4K TV")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "2-Night Stay"), "Win a 2-Night Stay")
+    }
+
     func testValueLineSuppressedWhenDescriptionStatesAmount() {
         XCTAssertFalse(AvafliV2PrizeText.showsValueLine(description: "$500 Amazon Gift Card", value: 500))
         XCTAssertTrue(AvafliV2PrizeText.showsValueLine(description: "Apple Watch Ultra 3", value: 799))

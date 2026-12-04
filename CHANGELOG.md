@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.3 — 2026-12-04
+
+### Fixed
+- **A publisher's prize image is shown whole.** The prize card drew the stats strip over the top of the art and the prize headline (on a dark scrim) over its bottom, so a banner with its own title lost most of it. With a `prizeImageUrl` the card now stacks the stats strip, the image at 3:1 with nothing over it (a 3:1 banner fits exactly; other shapes are cropped to the centre), then the headline and value line in a black band below. The bundled default art keeps the full-bleed overlay design. Mirrors web SDK 3.3.3.
+- **No "a" before a count in the prize headline.** "5,000 Gems" reads "Win 5,000 Gems", not "Win a 5,000 Gems"; a description that already starts with an article gets no second one.
+
 ## 3.3.2 — 2026-11-13
 
 ### Removed

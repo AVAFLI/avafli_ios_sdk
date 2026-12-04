@@ -19,10 +19,10 @@ Module, SPM product and pod are all named `AvafliSDK`.
 
 **Swift Package Manager** — Xcode: *File → Add Package Dependencies…* →
 `https://github.com/AVAFLI/avafli_ios_sdk.git` → *Up to Next Major Version*
-from `3.3.2` → add `AvafliSDK` to your app target. Or:
+from `3.3.3` → add `AvafliSDK` to your app target. Or:
 
 ```swift
-.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.2")
+.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.3")
 ```
 
 **CocoaPods**

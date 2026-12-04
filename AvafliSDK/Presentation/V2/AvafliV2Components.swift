@@ -112,14 +112,36 @@ struct AvafliV2PrizeCard: View {
         AvafliV2PrizeText.isCash(description: prizeDescription)
     }
 
+    /// Publisher art is shown WHOLE: stats strip above it, headline in a
+    /// solid band below it, nothing drawn over it (a 3:1 banner fits exactly;
+    /// other shapes are cropped to the centre). The bundled default art keeps
+    /// the full-bleed overlay design. (Mirrors web SDK 3.3.3.)
+    private var hasPublisherArt: Bool {
+        guard let prizeImageUrl, !prizeImageUrl.isEmpty else { return false }
+        return URL(string: prizeImageUrl) != nil
+    }
+
     var body: some View {
-        Color.clear
-            .frame(height: 200)
-            .background(hero)
-            .clipped()
-            .overlay(alignment: .top) { statsStrip }
-            .overlay(alignment: .bottom) { headline }
+        if hasPublisherArt {
+            VStack(spacing: 0) {
+                statsStrip
+                Color.clear
+                    .aspectRatio(3, contentMode: .fit)
+                    .overlay(hero)
+                    .clipped()
+                headline
+            }
+            .background(Color.black)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+        } else {
+            Color.clear
+                .frame(height: 200)
+                .background(hero)
+                .clipped()
+                .overlay(alignment: .top) { statsStrip }
+                .overlay(alignment: .bottom) { headline }
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
     }
 
     @ViewBuilder private var hero: some View {
@@ -212,7 +234,7 @@ struct AvafliV2PrizeCard: View {
             } else {
                 // Centered "Win a {Prize}" + accent "$X.00 VALUE!".
                 VStack(spacing: 0) {
-                    Text("Win \(AvafliV2PrizeText.article(for: prizeDescription)) \(prizeDescription)")
+                    Text(AvafliV2PrizeText.winText(for: prizeDescription))
                         .font(AvafliV2Font.inter(28, .black))
                         .kerning(-1.0)
                         .lineLimit(2)
@@ -236,15 +258,17 @@ struct AvafliV2PrizeCard: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.top, 34)
+        .padding(.top, hasPublisherArt ? 8 : 34)
         .padding(.bottom, 10)
         .background(
             LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0), location: 0),
-                    .init(color: .black.opacity(0.55), location: 0.45),
-                    .init(color: .black.opacity(0.9), location: 1),
-                ],
+                stops: hasPublisherArt
+                    ? [.init(color: .black, location: 0), .init(color: .black, location: 1)]
+                    : [
+                        .init(color: .black.opacity(0), location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.45),
+                        .init(color: .black.opacity(0.9), location: 1),
+                    ],
                 startPoint: .top, endPoint: .bottom
             )
         )

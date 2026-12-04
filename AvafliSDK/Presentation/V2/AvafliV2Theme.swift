@@ -145,11 +145,21 @@ enum AvafliV2PrizeText {
 
     /// "a" vs "an", keyed off the LEADING token: "$500 Amazon…" reads
     /// "a five-hundred…", so any non-letter start takes "a"; only a leading
-    /// vowel sound takes "an".
+    /// vowel sound takes "an". No article ("") when the description is a COUNT
+    /// ("5,000 Gems" → "Win 5,000 Gems") or already carries one ("A Trip…").
     static func article(for description: String) -> String {
-        guard let first = description.trimmingCharacters(in: .whitespaces).first,
-              first.isLetter else { return "a" }
+        let trimmed = description.trimmingCharacters(in: .whitespaces)
+        let firstWord = trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
+        if ["a", "an", "the"].contains(firstWord.lowercased()) { return "" }
+        if firstWord.range(of: #"^[0-9][0-9,.]*\+?$"#, options: .regularExpression) != nil { return "" }
+        guard let first = trimmed.first, first.isLetter else { return "a" }
         return "AEIOU".contains(first.uppercased()) ? "an" : "a"
+    }
+
+    /// "Win a PlayStation 5" / "Win an iPhone" / "Win 5,000 Gems".
+    static func winText(for description: String) -> String {
+        let a = article(for: description)
+        return a.isEmpty ? "Win \(description)" : "Win \(a) \(description)"
     }
 
     /// Whether the "$X.00 VALUE!" line should render (redundant when the prize
@@ -165,7 +175,7 @@ enum AvafliV2PrizeText {
     static func stripHeadline(description: String, value: Int) -> String {
         isCash(description: description)
             ? "$\(value.formatted()).00 CASH PRIZE"
-            : "Win \(article(for: description)) \(description)"
+            : winText(for: description)
     }
 }
 

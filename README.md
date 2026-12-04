@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/platform-iOS%2015.0%2B-blue.svg)](https://developer.apple.com/ios/)
 [![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange.svg)](https://swift.org)
 [![SPM](https://img.shields.io/badge/SPM-compatible-brightgreen.svg)](https://swift.org/package-manager/)
-[![CocoaPods](https://img.shields.io/badge/CocoaPods-3.3.2-red.svg)](https://cocoapods.org/pods/AvafliSDK)
+[![CocoaPods](https://img.shields.io/badge/CocoaPods-3.3.3-red.svg)](https://cocoapods.org/pods/AvafliSDK)
 
 Avafli adds a daily-entry sweepstakes to your app. A bottom drawer opens itself
 on the first app-open of each day, claims the user's entries automatically and
@@ -14,7 +14,7 @@ ladder, branding and reminder schedules are managed from the
 [Avafli dashboard](https://sdk.avafli.com/dashboard) and change without an app
 release.
 
-Current version: **3.3.2** (`AvafliConstants.sdkVersion`). Full history in
+Current version: **3.3.3** (`AvafliConstants.sdkVersion`). Full history in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
@@ -54,13 +54,13 @@ The Swift module, SPM product and CocoaPods pod are all named **`AvafliSDK`**.
 
 Xcode: **File → Add Package Dependencies…**, enter
 `https://github.com/AVAFLI/avafli_ios_sdk.git`, choose **Up to Next Major
-Version** from `3.3.2`, and add the `AvafliSDK` library to your app target.
+Version** from `3.3.3`, and add the `AvafliSDK` library to your app target.
 
 Or in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.2")
+    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.3")
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["AvafliSDK"])
@@ -136,9 +136,10 @@ field, an age checkbox (minimum age is set per publisher, default 18) and an
 unchecked marketing-consent box. Submitting claims Day 1 and shows a one-time
 "You're in!" welcome. If the address already belongs to an Avafli account on
 another device, a 6-digit code emailed to that address is required before the
-streak moves to this device (partner-passed emails skip this). When Avafli has
-enabled soft email verification, a brand-new typed address also shows a small
-"Verify your email" chip on the dashboard; it never blocks play.
+streak moves to this device (partner-passed emails skip this). If Avafli has
+enabled its optional new-address verification (off today), a brand-new typed
+address also shows a small "Verify your email" chip on the dashboard; it never
+blocks play. With it off there is no chip and no code until a win.
 
 **Every later day.** The drawer opens once (first app-open of the day), the
 day's entries are claimed automatically and the dashboard animates the result:

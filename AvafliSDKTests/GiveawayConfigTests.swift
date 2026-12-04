@@ -215,6 +215,144 @@ final class GiveawayConfigTests: XCTestCase {
         XCTAssertNil(config.milestones?[1].badge)
     }
 
+    // MARK: - 3.3.0 shared giveaway sponsor disclosure
+
+    private static let baseGiveawayFields = """
+        "id": "give_net",
+        "title": "Network Sweepstakes",
+        "prizeDescription": "$1,000 Cash",
+        "prizeValue": 1000.0,
+        "streakLadder": [10, 30, 60],
+        "doublingEnabled": false,
+        "maxDailyBaseEntries": 60,
+        "rulesUrl": "https://example.com/rules",
+        "startDate": "2026-11-01",
+        "endDate": "2026-11-30",
+        "streakConfig": {"weeklyResetDay": 1, "monthlyResetDay": 1}
+        """
+
+    func testNetworkGiveawayDecodesScopeAndSponsorDisclosure() throws {
+        let json = """
+        {
+            \(Self.baseGiveawayFields),
+            "scope": "network",
+            "sponsorDisclosure": "Sponsored by Avafli LLC"
+        }
+        """.data(using: .utf8)!
+        let config = try JSONDecoder().decode(GiveawayConfig.self, from: json)
+        XCTAssertEqual(config.scope, "network")
+        XCTAssertEqual(config.sponsorDisclosure, "Sponsored by Avafli LLC")
+        XCTAssertTrue(config.isNetworkGiveaway)
+        XCTAssertEqual(config.sponsorDisclosureLine, "Sponsored by Avafli LLC")
+    }
+
+    func testExclusiveGiveawayWithoutScopeFieldsDecodesNil() throws {
+        let json = """
+        {
+            \(Self.baseGiveawayFields)
+        }
+        """.data(using: .utf8)!
+        let config = try JSONDecoder().decode(GiveawayConfig.self, from: json)
+        XCTAssertNil(config.scope)
+        XCTAssertNil(config.sponsorDisclosure)
+        XCTAssertFalse(config.isNetworkGiveaway)
+        XCTAssertNil(config.sponsorDisclosureLine, "no sponsor line is drawn for an exclusive giveaway")
+    }
+
+    func testPublisherScopeIsNotNetworkAndBlankDisclosureDrawsNothing() throws {
+        let json = """
+        {
+            \(Self.baseGiveawayFields),
+            "scope": "publisher",
+            "sponsorDisclosure": "   "
+        }
+        """.data(using: .utf8)!
+        let config = try JSONDecoder().decode(GiveawayConfig.self, from: json)
+        XCTAssertEqual(config.scope, "publisher")
+        XCTAssertFalse(config.isNetworkGiveaway)
+        XCTAssertNil(config.sponsorDisclosureLine)
+    }
+
+    func testRegisterDeviceResponseCarriesNetworkGiveawayFields() throws {
+        let json = """
+        {
+            "token": "tok",
+            "refreshToken": "ref",
+            "uuid": "u1",
+            "isNewUser": false,
+            "giveaway": {
+                \(Self.baseGiveawayFields),
+                "scope": "network",
+                "sponsorDisclosure": "Sponsored by Avafli LLC"
+            }
+        }
+        """.data(using: .utf8)!
+        let response = try JSONDecoder().decode(RegisterDeviceResponse.self, from: json)
+        XCTAssertEqual(response.giveaway?.scope, "network")
+        XCTAssertEqual(response.giveaway?.sponsorDisclosure, "Sponsored by Avafli LLC")
+    }
+
+    func testSponsorDisclosureSurvivesStorageRoundTrip() throws {
+        let defaults = UserDefaults(suiteName: "test.giveaway.network")!
+        defaults.removePersistentDomain(forName: "test.giveaway.network")
+        defer { defaults.removePersistentDomain(forName: "test.giveaway.network") }
+        let storage = UserDefaultsStorage(defaults: defaults)
+
+        let config = GiveawayConfig(
+            id: "net1", title: "Network", prizeDescription: "Cash", prizeValue: 1000,
+            streakLadder: [10], doublingEnabled: false, maxDailyBaseEntries: 10,
+            rulesUrl: "https://r.com", startDate: "2026-11-01", endDate: "2026-11-30",
+            streakConfig: StreakConfigAPI(
+                weeklyResetDay: 1, monthlyResetDay: 1,
+                weeklyBonusThreshold: nil, weeklyBonusEntries: nil,
+                monthlyBonusThreshold: nil, monthlyBonusEntries: nil,
+                monthlyMilestones: nil
+            ),
+            scope: "network", sponsorDisclosure: "Sponsored by Avafli LLC"
+        )
+        try storage.save(config, for: "test_giveaway")
+        let loaded: GiveawayConfig? = try storage.load(GiveawayConfig.self, for: "test_giveaway")
+        XCTAssertEqual(loaded?.scope, "network")
+        XCTAssertEqual(loaded?.sponsorDisclosure, "Sponsored by Avafli LLC")
+    }
+
+    // The claim block carries its own copy of the sponsor fields: the draw
+    // clears the publisher's network pointer, so the winner's app has no
+    // GiveawayConfig to borrow them from. The winner splash reads these.
+    func testPrizeClaimBlockDecodesNetworkSponsorFields() throws {
+        let json = """
+        {
+            "status": "pending",
+            "giveawayId": "net1",
+            "prizeDescription": "Cash Prize",
+            "prizeValue": 1000,
+            "scope": "network",
+            "sponsorDisclosure": "Sponsored by Avafli LLC"
+        }
+        """.data(using: .utf8)!
+        let block = try JSONDecoder().decode(PrizeClaimBlock.self, from: json)
+        XCTAssertEqual(block.scope, "network")
+        XCTAssertTrue(block.isNetworkGiveaway)
+        XCTAssertEqual(block.sponsorDisclosure, "Sponsored by Avafli LLC")
+        XCTAssertEqual(block.sponsorDisclosureLine, "Sponsored by Avafli LLC")
+    }
+
+    func testPrizeClaimBlockSponsorFieldsNilWhenAbsent() throws {
+        let json = """
+        {
+            "status": "pending",
+            "giveawayId": "gw_123",
+            "prizeDescription": "Cash Prize",
+            "prizeValue": 1000
+        }
+        """.data(using: .utf8)!
+        let block = try JSONDecoder().decode(PrizeClaimBlock.self, from: json)
+        XCTAssertNil(block.scope)
+        XCTAssertFalse(block.isNetworkGiveaway)
+        XCTAssertNil(block.sponsorDisclosure)
+        XCTAssertNil(block.sponsorDisclosureLine, "no sponsor line is drawn on the splash for an exclusive win")
+    }
+
     // MARK: - GiveawayWinner display formatting
 
     func testGiveawayWinnerAwardedAtDisplayFormatsDate() {

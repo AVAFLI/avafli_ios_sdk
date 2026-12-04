@@ -245,3 +245,125 @@ final class RegistrationFlowTests: XCTestCase {
         XCTAssertEqual(data?["smsConsent"] as? Bool, false)
     }
 }
+
+// MARK: - 3.2.2 server-reset recovery
+
+/// A device whose account was deleted or reset on the server must not keep
+/// trusting its cached identity flags (Skape, Oct 2026): a fresh user from
+/// `registerDevice` drops every per-user key; an explicit "no email on file"
+/// drops the email flag; older backends and opted-out accounts are left alone.
+final class ServerResetRecoveryTests: XCTestCase {
+
+    private let bundleId = "com.avafli.tests.reset"
+    private let userId = "u-reset"
+    private let defaults = UserDefaults.standard
+
+    private var emailKey: String { "winr.\(bundleId).user.\(userId).emailSubmitted" }
+    private var streakKey: String { "winr.\(bundleId).user.\(userId).streak" }
+    private var adoptionKey: String { "winr.\(bundleId).user.\(userId).adoptionCodeSentAt" }
+    private var otherUserKey: String { "winr.\(bundleId).user.someone-else.emailSubmitted" }
+    private var giveawayKey: String { "winr.\(bundleId).giveaway" }
+    private var autoPresentKey: String { "winr_last_auto_present_\(bundleId)" }
+
+    private var allKeys: [String] { [emailKey, streakKey, adoptionKey, otherUserKey, giveawayKey, autoPresentKey] }
+
+    override func setUp() {
+        super.setUp()
+        for key in allKeys { defaults.removeObject(forKey: key) }
+    }
+
+    override func tearDown() {
+        for key in allKeys { defaults.removeObject(forKey: key) }
+        super.tearDown()
+    }
+
+    private func seedStaleIdentity() {
+        defaults.set(true, forKey: emailKey)
+        defaults.set(Data("streak".utf8), forKey: streakKey)
+        defaults.set(1_790_000_000.0, forKey: adoptionKey)
+        defaults.set(true, forKey: otherUserKey)
+        defaults.set(Data("giveaway".utf8), forKey: giveawayKey)
+        defaults.set("2026-10-18", forKey: autoPresentKey)
+    }
+
+    func testRegisterDeviceResponseDecodesEmailConsentStatus() throws {
+        let json = """
+        { "token": "t", "refreshToken": "r", "uuid": "u", "isNewUser": true, "emailConsentStatus": false }
+        """.data(using: .utf8)!
+        let response = try JSONDecoder().decode(RegisterDeviceResponse.self, from: json)
+        XCTAssertEqual(response.emailConsentStatus, false)
+
+        let older = """
+        { "token": "t", "refreshToken": "r", "uuid": "u" }
+        """.data(using: .utf8)!
+        XCTAssertNil(try JSONDecoder().decode(RegisterDeviceResponse.self, from: older).emailConsentStatus)
+    }
+
+    func testPlanFreshUserDropsAccountState() {
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: true, emailConsentStatus: false, adoptionPending: nil, optedOut: nil),
+            .dropAccountState
+        )
+        // A fresh user wins even if the backend also says an email is on file.
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: true, emailConsentStatus: true, adoptionPending: nil, optedOut: nil),
+            .dropAccountState
+        )
+    }
+
+    func testPlanExplicitNoEmailDropsOnlyTheEmailFlag() {
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: false, emailConsentStatus: false, adoptionPending: nil, optedOut: nil),
+            .dropEmailFlag
+        )
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: nil, emailConsentStatus: false, adoptionPending: false, optedOut: false),
+            .dropEmailFlag
+        )
+    }
+
+    func testPlanLeavesAloneReturningOlderBackendParkedAdoptionAndOptOut() {
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: false, emailConsentStatus: true, adoptionPending: nil, optedOut: nil),
+            .leaveAlone, "returning device with an email on file"
+        )
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: nil, emailConsentStatus: nil, adoptionPending: nil, optedOut: nil),
+            .leaveAlone, "older backend omits every field"
+        )
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: nil, emailConsentStatus: false, adoptionPending: true, optedOut: nil),
+            .leaveAlone, "a parked adoption also reports false and must keep its stamp"
+        )
+        XCTAssertEqual(
+            Avafli.identityReconcilePlan(isNewUser: true, emailConsentStatus: false, adoptionPending: nil, optedOut: true),
+            .leaveAlone, "an opted-out account belongs to the 24-hour rejoin"
+        )
+    }
+
+    func testApplyDropAccountStateRemovesEveryPerUserKeyAndNothingElse() {
+        seedStaleIdentity()
+        Avafli.applyIdentityReconcile(.dropAccountState, bundleId: bundleId, userId: userId, defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: emailKey))
+        XCTAssertNil(defaults.object(forKey: streakKey))
+        XCTAssertNil(defaults.object(forKey: adoptionKey))
+        XCTAssertNil(defaults.object(forKey: otherUserKey), "every user under this bundle belongs to the dead account")
+        XCTAssertNotNil(defaults.object(forKey: giveawayKey), "the cached giveaway is not identity state")
+        XCTAssertNotNil(defaults.object(forKey: autoPresentKey), "the once-a-day mark is not identity state")
+    }
+
+    func testApplyDropEmailFlagRemovesOnlyThatKey() {
+        seedStaleIdentity()
+        Avafli.applyIdentityReconcile(.dropEmailFlag, bundleId: bundleId, userId: userId, defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: emailKey))
+        XCTAssertNotNil(defaults.object(forKey: streakKey), "streak history is the server's to reconcile")
+        XCTAssertNotNil(defaults.object(forKey: adoptionKey))
+        XCTAssertNotNil(defaults.object(forKey: otherUserKey))
+    }
+
+    func testApplyLeaveAloneChangesNothing() {
+        seedStaleIdentity()
+        Avafli.applyIdentityReconcile(.leaveAlone, bundleId: bundleId, userId: userId, defaults: defaults)
+        for key in allKeys { XCTAssertNotNil(defaults.object(forKey: key), key) }
+    }
+}
