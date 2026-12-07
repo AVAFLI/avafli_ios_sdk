@@ -48,7 +48,7 @@ final class PublisherUserIdTests: XCTestCase {
             bundleId: "com.test.app",
             timezone: "America/New_York",
             platformOS: "iOS",
-            sdkVersion: "3.3.5",
+            sdkVersion: "3.3.6",
             publisherUserId: "user_123"
         )
         let data = try dataDict(request.body)
@@ -59,7 +59,7 @@ final class PublisherUserIdTests: XCTestCase {
         XCTAssertEqual(data["bundleId"] as? String, "com.test.app")
         XCTAssertEqual(data["timezone"] as? String, "America/New_York")
         XCTAssertEqual(data["platformOS"] as? String, "iOS")
-        XCTAssertEqual(data["sdkVersion"] as? String, "3.3.5")
+        XCTAssertEqual(data["sdkVersion"] as? String, "3.3.6")
         XCTAssertEqual(data.count, 7)
     }
 
@@ -70,7 +70,7 @@ final class PublisherUserIdTests: XCTestCase {
             bundleId: "com.test.app",
             timezone: "America/New_York",
             platformOS: "iOS",
-            sdkVersion: "3.3.5"
+            sdkVersion: "3.3.6"
         )
         let data = try dataDict(request.body)
         XCTAssertNil(data["publisherUserId"])

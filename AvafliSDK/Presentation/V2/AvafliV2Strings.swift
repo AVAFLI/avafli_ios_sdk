@@ -13,6 +13,8 @@
 import Foundation
 
 enum AvafliV2Strings {
+    /// Attribution line under the legal links, matching the website footer: "Powered by © <year> AVAFLI, LLC".
+    static var poweredBy: String { "Powered by © \(Calendar.current.component(.year, from: Date())) AVAFLI, LLC" }
 
     // MARK: - Email capture
 

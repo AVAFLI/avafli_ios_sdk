@@ -1,6 +1,6 @@
 # Avafli iOS SDK — Code Examples
 
-Copy-paste recipes that compile against 3.3.5. See the [README](../README.md)
+Copy-paste recipes that compile against 3.3.6. See the [README](../README.md)
 for the walkthrough and [API_REFERENCE.md](API_REFERENCE.md) for signatures.
 
 ## 1. Minimal integration (UIKit lifecycle)
@@ -146,7 +146,7 @@ Avafli.configure(AvafliConfiguration(
 ))
 ```
 
-Events emitted in 3.3.5: `avafli_experience_opened`, `avafli_daily_entry_claimed`,
+Events emitted in 3.3.6: `avafli_experience_opened`, `avafli_daily_entry_claimed`,
 `avafli_streak_milestone`, `avafli_badge_earned`, `avafli_winner_claim_shown`,
 `avafli_prize_claim_submitted` ([details](API_REFERENCE.md#avaflianalyticsevent)).
 Pass `analyticsAdapter: nil` to receive nothing.

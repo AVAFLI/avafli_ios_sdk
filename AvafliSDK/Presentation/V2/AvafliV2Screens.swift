@@ -717,7 +717,7 @@ struct AvafliV2CaptureView: View {
                             .tint(AvafliV2Color.textTertiary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 30)
-                        Text("Powered by © Avafli")
+                        Text(AvafliV2Strings.poweredBy)
                             .font(AvafliV2Font.inter(12))
                             .foregroundColor(AvafliV2Color.textTertiary)
                     }

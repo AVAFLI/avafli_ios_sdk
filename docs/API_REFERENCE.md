@@ -1,4 +1,4 @@
-# Avafli iOS SDK — API Reference (3.3.5)
+# Avafli iOS SDK — API Reference (3.3.6)
 
 Every `public` symbol exported by the `AvafliSDK` module, taken from the source.
 Symbols are grouped by whether a host app is expected to call them.
@@ -379,7 +379,7 @@ public enum AvafliAnalyticsEvent {
 }
 ```
 
-What the current (3.3.5) experience actually sends to your adapter:
+What the current (3.3.6) experience actually sends to your adapter:
 
 | Event | When | Properties |
 | --- | --- | --- |
@@ -392,7 +392,7 @@ What the current (3.3.5) experience actually sends to your adapter:
 
 `avafli_registration`, `avafli_experience_closed`, `avafli_bonus_entry_claimed`
 and `avafli_prize_won` are defined as constants but are **not emitted** by the
-current (3.3.5) experience.
+current (3.3.6) experience.
 
 ---
 
@@ -430,7 +430,7 @@ Two members are only reachable here:
 
 ```swift
 public enum AvafliConstants {
-    public static let sdkVersion = "3.3.5"
+    public static let sdkVersion = "3.3.6"
     public static let platformOS = "iOS"
 }
 ```

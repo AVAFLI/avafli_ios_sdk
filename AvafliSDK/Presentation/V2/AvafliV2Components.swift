@@ -790,7 +790,7 @@ struct AvafliV2LegalLinks: View {
                 link("PRIVACY POLICY", url: AvafliConstants.privacyURL)
             }
             if showPoweredBy {
-                Text("Powered by © Avafli")
+                Text(AvafliV2Strings.poweredBy)
                     .font(AvafliV2Font.inter(12))
                     .foregroundColor(AvafliV2Color.textTertiary)
             }
