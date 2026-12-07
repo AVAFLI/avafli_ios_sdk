@@ -19,10 +19,10 @@ Module and SPM product are both named `AvafliSDK`. Swift Package Manager is the 
 
 **Swift Package Manager** — Xcode: *File → Add Package Dependencies…* →
 `https://github.com/AVAFLI/avafli_ios_sdk.git` → *Up to Next Major Version*
-from `3.3.4` → add `AvafliSDK` to your app target. Or:
+from `3.3.5` → add `AvafliSDK` to your app target. Or:
 
 ```swift
-.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.4")
+.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.5")
 ```
 
 ## 3. Configure
@@ -50,6 +50,11 @@ func application(_ application: UIApplication,
     return true
 }
 ```
+
+`id` is your app's stable user id. The SDK sends it to the backend as
+`publisherUserId` with `registerDevice` and the email submit, so a player you
+already know who shows up on a new device picks up their existing streak and
+entries instead of starting over. `.guest` sends none.
 
 SwiftUI lifecycle: put the same `Avafli.configure(...)` call in your `App`'s
 `init()`.

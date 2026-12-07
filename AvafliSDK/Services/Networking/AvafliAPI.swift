@@ -18,20 +18,46 @@ struct RegisterDeviceRequest: APIRequest {
     let timezone: String
     let platformOS: String
     let sdkVersion: String
+    /// The publisher's own player id (`AvafliUser.publisherUserId`), 3.3.5.
+    /// The backend stamps it as `pub_user_id` and falls back to it when the
+    /// device fingerprint misses, so a known player on a new device is
+    /// recognised on day one. Omitted from the payload when nil — the request
+    /// is then byte-for-byte what every earlier release sent.
+    let publisherUserId: String?
+
+    init(
+        apiKey: String,
+        deviceFingerprint: String,
+        bundleId: String,
+        timezone: String,
+        platformOS: String,
+        sdkVersion: String,
+        publisherUserId: String? = nil
+    ) {
+        self.apiKey = apiKey
+        self.deviceFingerprint = deviceFingerprint
+        self.bundleId = bundleId
+        self.timezone = timezone
+        self.platformOS = platformOS
+        self.sdkVersion = sdkVersion
+        self.publisherUserId = publisherUserId
+    }
 
     var path: String { "registerDevice" }
     var method: String { "POST" }
     var body: Data? {
-        try? JSONEncoder().encode([
-            "data": [
-                "apiKey": apiKey,
-                "deviceFingerprint": deviceFingerprint,
-                "bundleId": bundleId,
-                "timezone": timezone,
-                "platformOS": platformOS,
-                "sdkVersion": sdkVersion
-            ]
-        ])
+        var data: [String: String] = [
+            "apiKey": apiKey,
+            "deviceFingerprint": deviceFingerprint,
+            "bundleId": bundleId,
+            "timezone": timezone,
+            "platformOS": platformOS,
+            "sdkVersion": sdkVersion
+        ]
+        if let publisherUserId = publisherUserId {
+            data["publisherUserId"] = publisherUserId
+        }
+        return try? JSONEncoder().encode(["data": data])
     }
 }
 
@@ -385,21 +411,29 @@ struct SubmitEmailRequest: APIRequest {
     /// State of the marketing-consent checkbox: the publisher's permission to send
     /// marketing email. Declining blocks neither entry nor winner contact.
     let marketingConsent: Bool
+    /// The publisher's own player id (`AvafliUser.publisherUserId`), 3.3.5 —
+    /// rides on the email submit exactly as the web and Flutter SDKs send it.
+    /// Omitted from the payload when nil.
+    let publisherUserId: String?
 
-    init(email: String, ageConfirmed: Bool, marketingConsent: Bool) {
+    init(email: String, ageConfirmed: Bool, marketingConsent: Bool, publisherUserId: String? = nil) {
         self.email = email
         self.ageConfirmed = ageConfirmed
         self.marketingConsent = marketingConsent
+        self.publisherUserId = publisherUserId
     }
 
     var path: String { "submitEmail" }
     var method: String { "POST" }
     var body: Data? {
-        let data: [String: Any] = [
+        var data: [String: Any] = [
             "email": email,
             "ageConfirmed": ageConfirmed,
             "marketingConsent": marketingConsent
         ]
+        if let publisherUserId = publisherUserId {
+            data["publisherUserId"] = publisherUserId
+        }
         return try? JSONSerialization.data(withJSONObject: ["data": data])
     }
 }

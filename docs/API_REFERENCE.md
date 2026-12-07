@@ -1,4 +1,4 @@
-# Avafli iOS SDK — API Reference (3.3.2)
+# Avafli iOS SDK — API Reference (3.3.5)
 
 Every `public` symbol exported by the `AvafliSDK` module, taken from the source.
 Symbols are grouped by whether a host app is expected to call them.
@@ -227,12 +227,16 @@ public struct AvafliUser {
     )
 
     public static let guest: AvafliUser
+
+    /// What the SDK sends to the backend as `publisherUserId` (3.3.5).
+    public var publisherUserId: String? { get }
 }
 ```
 
 | Field | Description |
 | --- | --- |
-| `id` | Your app's stable user id (Firebase UID, database id, …). The only required field |
+| `id` | Your app's stable user id (Firebase UID, database id, …). The only required field. Sent as `publisherUserId` with `registerDevice` and `submitEmail` (3.3.5): the backend stamps it as `pub_user_id` and falls back to it when the device fingerprint misses, so a known player on a new device resolves to their existing account on day one |
+| `publisherUserId` | Read-only. Exactly what is sent: `id` trimmed, or `nil` for `.guest`, a blank id, or one of the SDK's own minted guest ids (`avafli_guest_…` / `winr_guest_…`). When `nil` the field is omitted from every request |
 | `firstName`, `lastName` | Optional; a winner is asked for them at prize claim if missing |
 | `phone` | Optional, E.164. Stored on the profile; the SDK never sends SMS on its own |
 | `email` | Optional. When passed, the capture screen shows it pre-filled and read-only (Avafli links accounts across devices by email). Never records consent — the user still ticks the age/marketing boxes and submits. A malformed value is ignored and the field stays editable |
@@ -375,7 +379,7 @@ public enum AvafliAnalyticsEvent {
 }
 ```
 
-What the 3.3.2 experience actually sends to your adapter:
+What the current (3.3.5) experience actually sends to your adapter:
 
 | Event | When | Properties |
 | --- | --- | --- |
@@ -388,7 +392,7 @@ What the 3.3.2 experience actually sends to your adapter:
 
 `avafli_registration`, `avafli_experience_closed`, `avafli_bonus_entry_claimed`
 and `avafli_prize_won` are defined as constants but are **not emitted** by the
-3.3.2 experience.
+current (3.3.5) experience.
 
 ---
 
@@ -426,13 +430,13 @@ Two members are only reachable here:
 
 ```swift
 public enum AvafliConstants {
-    public static let sdkVersion = "3.3.2"
+    public static let sdkVersion = "3.3.5"
     public static let platformOS = "iOS"
 }
 ```
 
 `sdkVersion` is reported to the backend at registration and matches the
-podspec and the latest CHANGELOG entry.
+release git tag (`v` + this value) and the latest CHANGELOG entry.
 
 ---
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.3.5 — 2026-12-07
+
+### Added
+- **`publisherUserId` on registration and email submit.** `AvafliUser(id:)` is now sent to the backend as `publisherUserId` with `registerDevice` and `submitEmail` (it already rode on `submitUserProfile`). The backend stamps it as `pub_user_id` and uses it as the fallback lookup when the device fingerprint misses, so a player your app already knows who shows up on a new device (new phone, reinstall with a cleared Keychain) resolves to their existing Avafli account — streak, entries and email — instead of starting over as a Day-1 stranger. New public `AvafliUser.publisherUserId: String?` says exactly what is sent: the trimmed `id`, or `nil` for `.guest`, a blank id and the SDK's own minted guest ids (`avafli_guest_…` / `winr_guest_…`), which identify an install, not a person. When it is `nil` the field is omitted and every request is byte-for-byte what 3.3.4 sent — publishers using `.guest` see no change. Mirrors web SDK 3.3.6 and the Flutter SDK. Nothing for the host app to do beyond passing your stable user id, which the integration already asks for.
+
+### Distribution
+- **Swift Package Manager is the only supported install.** CocoaPods Trunk became read-only on 2 Dec 2026 and accepts no new releases; the podspec stays in the repo for reference but is no longer published. README, Getting Started and DocC say so.
+
+### Docs
+- README §3, Getting Started and the API Reference explain what `AvafliUser.id` buys (cross-device recognition) and document `publisherUserId`; version lines 3.3.5.
+
 ## 3.3.4 — 2026-12-04
 
 ### Fixed

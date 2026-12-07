@@ -13,7 +13,7 @@ ladder, branding and reminder schedules are managed from the
 [Avafli dashboard](https://sdk.avafli.com/dashboard) and change without an app
 release.
 
-Current version: **3.3.4** (`AvafliConstants.sdkVersion`). Full history in
+Current version: **3.3.5** (`AvafliConstants.sdkVersion`). Full history in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
@@ -26,7 +26,7 @@ Current version: **3.3.4** (`AvafliConstants.sdkVersion`). Full history in
 6. [Push reminders](#6-push-reminders)
 7. [Testing checklist](#7-testing-checklist)
 8. [API reference](#8-api-reference)
-10. [Links](#10-links)
+9. [Links](#9-links)
 
 ---
 
@@ -53,13 +53,13 @@ The Swift module and SPM product are both named **`AvafliSDK`**. Swift Package M
 
 Xcode: **File → Add Package Dependencies…**, enter
 `https://github.com/AVAFLI/avafli_ios_sdk.git`, choose **Up to Next Major
-Version** from `3.3.4`, and add the `AvafliSDK` library to your app target.
+Version** from `3.3.5`, and add the `AvafliSDK` library to your app target.
 
 Or in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.4")
+    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.5")
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["AvafliSDK"])
@@ -103,6 +103,14 @@ Nobody signed in? Pass `user: .guest`. The SDK mints a stable per-install guest
 id (`avafli_guest_…`), captures its own email, and when the person later signs
 in you simply call `configure` again with the real user — the streak carries
 over.
+
+**User id.** `id` is sent to the backend as `publisherUserId` on registration
+and on the email submit (3.3.5). Avafli keys accounts on the device first; when
+a device is unknown (new phone, reinstall with a cleared Keychain) the backend
+falls back to this id, so a player you already know picks up their streak,
+entries and email on day one instead of starting over. Pass the same stable id
+you use everywhere else — not an email, not a per-session value. `.guest` sends
+none, and `AvafliUser.publisherUserId` tells you exactly what will be sent.
 
 **Keys.** `avafli_live_…` is your real giveaway; `avafli_test_…` is an isolated
 sandbox that hits the same production backend (§7). Keys issued before the
@@ -355,7 +363,7 @@ are in [docs/API_REFERENCE.md](docs/API_REFERENCE.md); copy-paste recipes in
 | `Avafli.didReceiveFCMToken(_:)` | Forward from `MessagingDelegate` — required for server-sent reminders; cancels the local fallback once the backend accepts the token |
 | `PushNotificationManager.shared.cancelStreakReminders()` | Remove the local fallback reminder yourself |
 
-**Types:** `AvafliConfiguration`, `AvafliUser` (+ `.guest`), `AvafliOptions`,
+**Types:** `AvafliConfiguration`, `AvafliUser` (+ `.guest`, `.publisherUserId`), `AvafliOptions`,
 `AvafliAutoOpen`, `AvafliEnvironment` (`.production` only), `AvafliError`,
 `DailyEntryGrant`, `AnalyticsAdapter`, `ConsoleAnalyticsAdapter`,
 `AvafliAnalyticsEvent`, `AvafliConstants`.
@@ -371,7 +379,7 @@ final class MyAnalyticsAdapter: AnalyticsAdapter {
 }
 ```
 
-Events the 3.3.2 experience emits: `avafli_experience_opened`,
+Events the current (3.3.5) experience emits: `avafli_experience_opened`,
 `avafli_daily_entry_claimed`, `avafli_streak_milestone`, `avafli_badge_earned`,
 `avafli_winner_claim_shown`, `avafli_prize_claim_submitted`. The default
 adapter logs them to the Xcode console.

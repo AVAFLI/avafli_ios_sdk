@@ -1,6 +1,6 @@
 # Avafli iOS SDK — Code Examples
 
-Copy-paste recipes that compile against 3.3.2. See the [README](../README.md)
+Copy-paste recipes that compile against 3.3.5. See the [README](../README.md)
 for the walkthrough and [API_REFERENCE.md](API_REFERENCE.md) for signatures.
 
 ## 1. Minimal integration (UIKit lifecycle)
@@ -65,6 +65,8 @@ controller once the scene is active.
 Avafli.configure(AvafliConfiguration(apiKey: apiKey, bundleId: bundleId, user: .guest))
 
 // After sign-in — same call, real identity. Streak and session carry over.
+// Pass your STABLE account id: it is sent as publisherUserId, so the same person
+// on a new device resolves to their existing Avafli account. `.guest` sends none.
 Avafli.configure(AvafliConfiguration(
     apiKey: apiKey,
     bundleId: bundleId,
@@ -144,7 +146,7 @@ Avafli.configure(AvafliConfiguration(
 ))
 ```
 
-Events emitted in 3.3.2: `avafli_experience_opened`, `avafli_daily_entry_claimed`,
+Events emitted in 3.3.5: `avafli_experience_opened`, `avafli_daily_entry_claimed`,
 `avafli_streak_milestone`, `avafli_badge_earned`, `avafli_winner_claim_shown`,
 `avafli_prize_claim_submitted` ([details](API_REFERENCE.md#avaflianalyticsevent)).
 Pass `analyticsAdapter: nil` to receive nothing.

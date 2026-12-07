@@ -992,7 +992,10 @@ final class AvafliExperienceViewModel: ObservableObject {
             defer { Task { @MainActor in self.isVerifyingCode = false } }
             do {
                 let response = try await container.network.send(
-                    SubmitEmailRequest(email: email, ageConfirmed: consents.age, marketingConsent: consents.marketing)
+                    SubmitEmailRequest(
+                        email: email, ageConfirmed: consents.age, marketingConsent: consents.marketing,
+                        publisherUserId: container.user.publisherUserId
+                    )
                 )
                 // If the OTP gate is off and the backend adopted outright, honor
                 // it and load straight into the dashboard (same as submitEmail).
@@ -1144,7 +1147,10 @@ final class AvafliExperienceViewModel: ObservableObject {
             guard let self else { return }
             do {
                 let response = try await container.network.send(
-                    SubmitEmailRequest(email: email, ageConfirmed: ageConfirmed, marketingConsent: marketingConsent)
+                    SubmitEmailRequest(
+                        email: email, ageConfirmed: ageConfirmed, marketingConsent: marketingConsent,
+                        publisherUserId: container.user.publisherUserId
+                    )
                 )
                 // Cross-device streak unification: if this email already belonged to
                 // an existing user under this publisher (another device/SDK), the

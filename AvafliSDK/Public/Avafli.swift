@@ -285,6 +285,8 @@ public enum Avafli {
     /// Configures the SDK and registers the device with the backend.
     /// This is the single entry point for the SDK — call once at app launch.
     /// Fetches a Firebase custom token and caches the active giveaway.
+    /// `configuration.user.id` is sent as `publisherUserId` with registration (see
+    /// `AvafliUser.publisherUserId`), so a known player is recognised on a new device.
     public static func configure(_ configuration: AvafliConfiguration) {
         lock.lock(); defer { lock.unlock() }
         self.configuration = configuration
@@ -1002,7 +1004,10 @@ public enum Avafli {
                 bundleId: configuration.bundleId,
                 timezone: TimeZone.current.identifier,
                 platformOS: AvafliConstants.platformOS,
-                sdkVersion: AvafliConstants.sdkVersion
+                sdkVersion: AvafliConstants.sdkVersion,
+                // 3.3.5: the publisher's player id rides on registration (never
+                // the SDK's own minted guest id — see AvafliUser.publisherUserId).
+                publisherUserId: configuration.user.publisherUserId
             )
             let response = try await network.send(request)
 
