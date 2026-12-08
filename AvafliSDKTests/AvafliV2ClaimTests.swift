@@ -185,6 +185,57 @@ final class AvafliV2ClaimTests: XCTestCase {
         XCTAssertEqual(AvafliV2PrizeText.winText(for: "2-Night Stay"), "Win a 2-Night Stay")
     }
 
+    /// 3.4.1: a publisher who typed "Win …" into the description never
+    /// doubles the verb on the Day-1 strip.
+    func testWinTextDropsLeadingWin() {
+        XCTAssertEqual(AvafliV2PrizeText.prizeName("Win a Trip"), "a Trip")
+        XCTAssertEqual(AvafliV2PrizeText.prizeName("  WIN 15,000 GEMS "), "15,000 GEMS")
+        XCTAssertEqual(AvafliV2PrizeText.prizeName("Winter Coat"), "Winter Coat")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "Win a Trip"), "Win a Trip")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "Win 15,000 GEMS"), "Win 15,000 GEMS")
+        XCTAssertEqual(AvafliV2PrizeText.winText(for: "Winter Coat"), "Win a Winter Coat")
+    }
+
+    // MARK: - Winner splash / share line (3.4.1)
+
+    /// "You've won:" reads the prize as a thing, never "Win a …".
+    func testWonHeadline() {
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "15,000 GEMS", value: 15), "15,000 GEMS")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "Trip to Italy", value: 3000), "A Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "iPhone 16", value: 999), "An iPhone 16")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "A Trip to Italy", value: 3000), "A Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "Win a Trip to Italy", value: 3000), "A Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "The Grand Prize", value: 0), "The Grand Prize")
+        XCTAssertEqual(
+            AvafliV2PrizeText.wonHeadline(description: "$500 Amazon Gift Card", value: 500),
+            "A $500 Amazon Gift Card"
+        )
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "", value: 1000), "$1,000.00 CASH PRIZE")
+        XCTAssertEqual(AvafliV2PrizeText.wonHeadline(description: "Cash Prize", value: 1000), "$1,000.00 CASH PRIZE")
+    }
+
+    /// "I just won {this} in {app}!" — lowercase article, cash as "in cash".
+    func testWonShareText() {
+        XCTAssertEqual(
+            AvafliV2PrizeText.wonShareText(description: "$500 Amazon Gift Card", value: 500),
+            "a $500 Amazon Gift Card"
+        )
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "15,000 GEMS", value: 15), "15,000 GEMS")
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "iPhone 16", value: 999), "an iPhone 16")
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "A Trip to Italy", value: 3000), "a Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "Win a Trip to Italy", value: 3000), "a Trip to Italy")
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "The Grand Prize", value: 0), "the Grand Prize")
+        XCTAssertEqual(AvafliV2PrizeText.wonShareText(description: "", value: 1000), "$1,000.00 in cash")
+        XCTAssertEqual(
+            "I just won \(AvafliV2PrizeText.wonShareText(description: "$500 Amazon Gift Card", value: 500)) in Vivid Army!",
+            "I just won a $500 Amazon Gift Card in Vivid Army!"
+        )
+        XCTAssertEqual(
+            "I just won \(AvafliV2PrizeText.wonShareText(description: "15,000 GEMS", value: 15)) in Vivid Army!",
+            "I just won 15,000 GEMS in Vivid Army!"
+        )
+    }
+
     func testValueLineSuppressedWhenDescriptionStatesAmount() {
         XCTAssertFalse(AvafliV2PrizeText.showsValueLine(description: "$500 Amazon Gift Card", value: 500))
         XCTAssertTrue(AvafliV2PrizeText.showsValueLine(description: "Apple Watch Ultra 3", value: 799))

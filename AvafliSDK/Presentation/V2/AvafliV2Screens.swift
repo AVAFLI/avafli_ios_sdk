@@ -31,6 +31,8 @@ struct AvafliV2ExperienceRoot: View {
     /// The in-app legal webview (2.9.4): every Official Rules / Privacy
     /// Policy link in the experience presents here instead of Safari.
     @State private var legalSheet: AvafliV2LegalSheet?
+    /// 3.3.11: the drawer's height glide between screens is off here.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
@@ -38,17 +40,25 @@ struct AvafliV2ExperienceRoot: View {
                 // Dimmed host app behind the drawer.
                 Color.black.opacity(drawerAppeared ? 0.45 : 0)
                     .ignoresSafeArea()
-                // 3.3.4: the DASHBOARD drawer is content-sized — exactly header +
-                // prize card + rail + come-back bar + pinned footer — capped at
-                // 90% of the screen. A tall phone gets a shorter drawer with no
-                // void under the legal links; a short one gets the cap, the body
-                // scrolls and GOT IT stays pinned. Every other screen keeps the
-                // fixed 90% it is designed around.
+                // 3.3.11: ONE sizing rule for every screen — the drawer is
+                // exactly as tall as its content, capped at 90% of the screen
+                // (min(content, cap); see AvafliV2CapHeight). A tall phone
+                // gets a shorter drawer with no void under the legal lines; a
+                // short one gets the cap and the body scrolls. The dashboard
+                // (3.3.4) and how-it-works (3.3.9) got there first; the
+                // skeleton, the email form, the code screen and the status
+                // screens follow. The winner claim flow and the drawer under
+                // the legal webview sheet keep the fixed 90% they are designed
+                // around (AvafliV2DrawerSizing). A height change between two
+                // screens glides (0.32s ease-out, like the web SDK) instead of
+                // snapping; the slide-in spring below is untouched because its
+                // key (drawerAppeared) changes only once.
                 drawerContent
                     .frame(maxWidth: .infinity)
-                    .modifier(AvafliV2DrawerHeight(cap: geo.size.height * 0.90, contentSized: dashboardContentSized))
+                    .modifier(AvafliV2DrawerHeight(cap: geo.size.height * 0.90, contentSized: drawerContentSized))
                     .background(AvafliV2Color.gunmetal)
                     .clipShape(AvafliV2TopRoundedShape(radius: 30))
+                    .animation(reduceMotion ? nil : AvafliV2DrawerSizing.heightAnimation, value: drawerLayoutKey)
                     .offset(y: drawerAppeared ? 0 : geo.size.height)
 
                 if showWinnerModal, let winner = viewModel.activeGiveawayConfig?.latestWinner {
@@ -107,17 +117,52 @@ struct AvafliV2ExperienceRoot: View {
         }
     }
 
-    /// The dashboard sizes the drawer to its content (see body); the full-bleed
-    /// colour inside the ZStack would otherwise force the proposed height.
-    private var dashboardContentSized: Bool {
-        if case .streak = viewModel.state { return true }
-        return false
+    /// Content-sized drawer (every screen) vs the fixed cap (winner claim
+    /// flow, legal sheet up) — the rule lives in AvafliV2DrawerSizing so it is
+    /// unit-testable. The full-bleed colour inside the ZStack below is only
+    /// mounted in the fixed case; it would otherwise force the proposed height.
+    private var drawerContentSized: Bool {
+        AvafliV2DrawerSizing.isContentSized(state: viewModel.state, legalSheetPresented: legalSheet != nil)
+    }
+
+    /// Changes exactly when the drawer may want a different height: a new
+    /// screen, or the legal sheet coming and going. Associated values (the
+    /// streak numbers, the typed email) are left out so in-screen updates
+    /// keep snapping the way they always did.
+    private var drawerLayoutKey: String {
+        AvafliV2DrawerSizing.layoutKey(state: viewModel.state, legalSheetPresented: legalSheet != nil)
     }
 
     @ViewBuilder private var drawerContent: some View {
         ZStack {
-            if !dashboardContentSized { AvafliV2Color.gunmetal }
+            if !drawerContentSized { AvafliV2Color.gunmetal }
 
+            // 3.3.11: screens swap instantly (no cross-fade) while the drawer
+            // around them glides to the new height — the web SDK's behaviour.
+            // Without the identity transition the height animation above
+            // would fade the old screen out and the new one in.
+            Group { screen }.transition(.identity)
+        }
+        .overlay(alignment: .top) {
+            // Transient dashboard notice (duplicate same-day entry, claim
+            // transport failure). Non-blocking: floats over the dashboard,
+            // which stays fully interactive beneath it.
+            if let notice = viewModel.dashboardNotice, case .streak = viewModel.state {
+                AvafliV2NoticeBanner(
+                    message: notice.message,
+                    retryTitle: notice.showsRetry ? AvafliV2Strings.retryAction : nil,
+                    onRetry: { viewModel.retryDailyClaim() },
+                    onDismiss: { viewModel.dismissDashboardNotice() }
+                )
+                .padding(.horizontal, 20)
+                .padding(.top, 68)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: viewModel.dashboardNotice)
+    }
+
+    @ViewBuilder private var screen: some View {
             switch viewModel.state {
             case .loading:
                 AvafliV2LoadingView()
@@ -147,6 +192,7 @@ struct AvafliV2ExperienceRoot: View {
                     rulesUrl: rulesUrl,
                     email: email,
                     isVerifying: viewModel.isVerifyingCode,
+                    isResending: viewModel.isResendingCode,
                     errorText: viewModel.codeError,
                     onSubmit: { viewModel.submitVerificationCode($0) },
                     onResend: { viewModel.resendVerificationCode() },
@@ -166,6 +212,7 @@ struct AvafliV2ExperienceRoot: View {
                     headline: AvafliV2Strings.verifyEmailHeader.uppercased(),
                     subtitle: AvafliV2Strings.verifyEmailSubtitle,
                     isVerifying: viewModel.isVerifyingCode,
+                    isResending: viewModel.isResendingCode,
                     errorText: viewModel.codeError,
                     onSubmit: { viewModel.confirmEmailVerification($0) },
                     onResend: { viewModel.resendEmailVerification() },
@@ -184,6 +231,7 @@ struct AvafliV2ExperienceRoot: View {
                     email: "",
                     subtitle: AvafliV2Strings.adoptionReentrySubtitle,
                     isVerifying: viewModel.isVerifyingCode,
+                    isResending: viewModel.isResendingCode,
                     errorText: viewModel.codeError,
                     onSubmit: { viewModel.submitVerificationCode($0) },
                     onResend: { viewModel.resendRestagedAdoption() },
@@ -246,7 +294,10 @@ struct AvafliV2ExperienceRoot: View {
                 // Day 2+: the celebration IS the first visible frame — the
                 // reveal flips one imperceptible beat after mount so SwiftUI
                 // has a "before" frame for every transition to animate from.
-                .onAppear { viewModel.armCelebrationReveal() }
+                .onAppear {
+                    viewModel.armCelebrationReveal()
+                    viewModel.noteDashboardAppeared()
+                }
             case let .dailyConfirmed(grant, totalEntries):
                 // Legacy arrivals only (manual/offline claim paths) — the
                 // celebration modal is GONE. Route to the already-celebrated
@@ -267,6 +318,9 @@ struct AvafliV2ExperienceRoot: View {
                     pendingClaimEntries: grant.baseEntries + grant.bonusEntries,
                     revealed: true
                 )
+                // 3.4.0: the entries land already revealed — same pattern as
+                // the staged reveal.
+                .onAppear { HapticEngine.play(.dailyClaimCelebration) }
             case let .completed(grant):
                 ZStack {
                     AvafliV2DashboardView(
@@ -309,24 +363,6 @@ struct AvafliV2ExperienceRoot: View {
                     onClose: { viewModel.requestDismiss() }
                 )
             }
-        }
-        .overlay(alignment: .top) {
-            // Transient dashboard notice (duplicate same-day entry, claim
-            // transport failure). Non-blocking: floats over the dashboard,
-            // which stays fully interactive beneath it.
-            if let notice = viewModel.dashboardNotice, case .streak = viewModel.state {
-                AvafliV2NoticeBanner(
-                    message: notice.message,
-                    retryTitle: notice.showsRetry ? AvafliV2Strings.retryAction : nil,
-                    onRetry: { viewModel.retryDailyClaim() },
-                    onDismiss: { viewModel.dismissDashboardNotice() }
-                )
-                .padding(.horizontal, 20)
-                .padding(.top, 68)
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: viewModel.dashboardNotice)
     }
 
     private var emptyState: some View {
@@ -343,7 +379,10 @@ struct AvafliV2ExperienceRoot: View {
             .frame(width: 220)
             .padding(.top, 12)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 3.3.11: content-sized drawer — a floor keeps these short centred
+        // states a credible drawer rather than a strip.
+        .padding(.vertical, 30)
+        .frame(maxWidth: .infinity, minHeight: AvafliV2DrawerSizing.statusFloor)
     }
 
     /// Backend geo-fence rejection — the person needs to know WHY there is
@@ -366,7 +405,10 @@ struct AvafliV2ExperienceRoot: View {
             .frame(width: 220)
             .padding(.top, 12)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 3.3.11: content-sized drawer — a floor keeps these short centred
+        // states a credible drawer rather than a strip.
+        .padding(.vertical, 30)
+        .frame(maxWidth: .infinity, minHeight: AvafliV2DrawerSizing.statusFloor)
     }
 
     /// The drawer opened for a pending prize claim and the server could not
@@ -383,7 +425,7 @@ struct AvafliV2ExperienceRoot: View {
             }
             .frame(width: 220)
             .padding(.top, 12)
-            Button(action: { viewModel.requestDismiss() }) {
+            Button(action: { HapticEngine.play(.textButtonTap); viewModel.requestDismiss() }) {
                 Text(AvafliV2Strings.closeLowercase)
                     .font(AvafliV2Font.inter(14))
                     .foregroundColor(AvafliV2Color.textTertiary)
@@ -391,7 +433,10 @@ struct AvafliV2ExperienceRoot: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 3.3.11: content-sized drawer — a floor keeps these short centred
+        // states a credible drawer rather than a strip.
+        .padding(.vertical, 30)
+        .frame(maxWidth: .infinity, minHeight: AvafliV2DrawerSizing.statusFloor)
     }
 
     /// Silent token refresh failed — a dead session, not an empty catalogue.
@@ -408,7 +453,7 @@ struct AvafliV2ExperienceRoot: View {
             }
             .frame(width: 220)
             .padding(.top, 12)
-            Button(action: { viewModel.requestDismiss() }) {
+            Button(action: { HapticEngine.play(.textButtonTap); viewModel.requestDismiss() }) {
                 Text(AvafliV2Strings.closeLowercase)
                     .font(AvafliV2Font.inter(14))
                     .foregroundColor(AvafliV2Color.textTertiary)
@@ -416,7 +461,10 @@ struct AvafliV2ExperienceRoot: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 3.3.11: content-sized drawer — a floor keeps these short centred
+        // states a credible drawer rather than a strip.
+        .padding(.vertical, 30)
+        .frame(maxWidth: .infinity, minHeight: AvafliV2DrawerSizing.statusFloor)
     }
 }
 
@@ -492,10 +540,13 @@ struct AvafliV2LoadingView: View {
             // CTA pill.
             block(nil, 54, radius: 27)
                 .padding(.horizontal, 30)
-
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // 3.3.11: content-sized like the dashboard it stands in for (same
+        // 24pt under the pill as the dashboard footer) — no Spacer filling
+        // the drawer to the cap, so the skeleton and the dashboard that
+        // replaces it are about the same height and the swap barely moves.
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
         .background(AvafliV2Color.gunmetal)
     }
 
@@ -632,12 +683,17 @@ struct AvafliV2CaptureView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // 2.9: flat dark background — the SAME color as the streak
-            // dashboard drawer (gunmetal), replacing the old blue radial glow.
-            AvafliV2Color.gunmetal.ignoresSafeArea()
-
-            GeometryReader { geo in
+            // 3.3.11: content-sized. The drawer's AvafliV2CapHeight asks this
+            // ScrollView for its natural height (a ScrollView proposed no height
+            // answers with its content's), so the drawer is header + titles +
+            // prize strip + form + CLAIM pill + legal lines, capped at 90% of
+            // the screen, where the page scrolls. ONE ScrollView whatever the
+            // height — never a ViewThatFits swap here, which would re-create
+            // the TextField and drop the keyboard mid-edit. Keyboard up: the
+            // avoidance padding below grows the content, so the drawer grows
+            // towards the cap (inside the keyboard's own 0.25s transaction)
+            // and the field, checkboxes and CLAIM pill stay above the keys;
+            // keyboard down: the padding and the drawer shrink back.
             ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
@@ -698,13 +754,9 @@ struct AvafliV2CaptureView: View {
                     }
                     .padding(.horizontal, 22)
 
-                    // Pushes the legal block to the drawer's bottom edge (the
-                    // content VStack is pinned to at least the visible height
-                    // below). On short screens or with the keyboard up the
-                    // spacer collapses to its minimum gap and the page simply
-                    // scrolls — the block never overlaps the CLAIM pill.
-                    Spacer(minLength: 24)
-
+                    // 3.3.11: the legal block sits directly under the CLAIM
+                    // pill (the stack's own 18pt gap) instead of being pushed
+                    // to the bottom of a fixed-height drawer by a Spacer.
                     VStack(spacing: 3) {
                         // 2.9.2: ONE legal surface on this screen — the sentence
                         // itself carries the tappable Official Rules / Privacy
@@ -723,12 +775,6 @@ struct AvafliV2CaptureView: View {
                     }
                     .padding(.bottom, 24)
                 }
-                // Bottom-anchored legal block: the content is at least as tall
-                // as the visible area, so the Spacer above the legal block can
-                // expand and pin it to the bottom. Taller-than-screen content
-                // (small devices, large type, keyboard padding) exceeds the
-                // minimum and scrolls exactly as before.
-                .frame(minHeight: geo.size.height)
                 // Keyboard-aware: the whole page (fields + CLAIM pill) stays
                 // scrollable and reachable with the keyboard up.
                 .avafliKeyboardAvoiding()
@@ -743,15 +789,19 @@ struct AvafliV2CaptureView: View {
                 }
             }
             }
-            }
-        }
+            // 2.9: flat dark background — the SAME color as the streak
+            // dashboard drawer (gunmetal), replacing the old blue radial glow.
+            .background(AvafliV2Color.gunmetal)
     }
 
     /// The one checkbox treatment on this screen. Both the age gate and the email
     /// consent row go through it so they are identical by construction — box size,
     /// tint, spacing and tap target can't drift apart.
     private func checkbox(_ label: String, isOn: Bool, toggle: @escaping () -> Void) -> some View {
-        Button(action: toggle) {
+        Button {
+            HapticEngine.play(.checkboxToggle)
+            toggle()
+        } label: {
             HStack(spacing: 10) {
                 // 2.9.3: publisher-primary tint (Joe's Figma) — checked is an
                 // accent-filled box with a contrasting check mark; unchecked
@@ -775,6 +825,12 @@ struct AvafliV2CaptureView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // 3.4.4: full-width, leading-aligned rows (Android / Flutter / web
+            // parity). The stack centres each row, so a shrink-wrapped short
+            // age-gate line sat in the middle while the wrapping marketing
+            // line hugged the left edge, and the two boxes never lined up.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
@@ -907,6 +963,19 @@ struct AvafliV2DashboardView: View {
 
     private var nextEntries: Int { ladderValue(day: streakDay + 1) }
 
+    /// Same test the prize card applies before it shows publisher art whole.
+    private var hasPrizeArt: Bool {
+        guard let url = giveaway?.prizeImageUrl, !url.isEmpty else { return false }
+        return URL(string: url) != nil
+    }
+
+    /// 3.3.9: art flagged by the admin as already carrying the prize text
+    /// drops the headline band — never when a sponsor-of-record line has to
+    /// ride in it (the shared giveaway), and never for the bundled art.
+    private var hidePrizeHeadline: Bool {
+        giveaway?.hidePrizeHeadline == true && hasPrizeArt && giveaway?.sponsorDisclosureLine == nil
+    }
+
     private var railEntries: [AvafliV2RailEntry] {
         var entries: [AvafliV2RailEntry] = []
         let maxDay = max(31, streakDay + 2)
@@ -952,7 +1021,8 @@ struct AvafliV2DashboardView: View {
                     prizeValue: Int(giveaway?.prizeValue ?? 0),
                     prizeDescription: giveaway?.prizeDescription ?? "",
                     visitMode: visitMode,
-                    sponsorDisclosure: giveaway?.sponsorDisclosureLine
+                    sponsorDisclosure: giveaway?.sponsorDisclosureLine,
+                    hideHeadline: hidePrizeHeadline
                 )
                 .padding(.horizontal, 22)
 
@@ -1024,7 +1094,7 @@ struct AvafliV2VerifyEmailChip: View {
     let onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
+        Button(action: { HapticEngine.play(.textButtonTap); onTap() }) {
             HStack(spacing: 8) {
                 Image(systemName: "envelope.badge")
                     .font(.system(size: 14, weight: .bold))
@@ -1063,57 +1133,79 @@ struct AvafliV2HowItWorksView: View {
     let onDone: () -> Void
     let onClose: () -> Void
 
+    /// Steps → tagline → CTA (everything under the "HOW IT WORKS" strip).
+    private var scrollBody: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                item(number: "1", title: "ENTER ONCE",
+                     body: visitMode
+                        ? "Submit your email to receive \(day1Entries) entries instantly. Every visit after that earns you more."
+                        : "Submit your email to receive \(day1Entries) entries instantly and start your streak.")
+                item(number: "2", title: visitMode ? "KEEP VISITING" : "VISIT EVERY DAY",
+                     body: visitMode
+                        ? "Simply open the app whenever you like. Your entries are added automatically—no forms or extra steps."
+                        : "Simply open the app each day. Your entries are added automatically—no forms or extra steps.")
+                item(number: "3", title: visitMode ? "KEEP COMING BACK" : "KEEP YOUR STREAK GROWING",
+                     body: visitMode
+                        ? "Earn more entries with every visit. The more you come back, the bigger your rewards!"
+                        : "Earn more entries with every consecutive visit. The longer your streak, the bigger your daily rewards!")
+            }
+            .padding(.horizontal, 26)
+
+            Text(visitMode
+                ? "Every visit counts - your streak never resets."
+                : "Don’t miss a day - your streak resets if you do.")
+                .font(AvafliV2Font.inter(20, .bold))
+                .kerning(-0.6)
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 40)
+                .padding(.top, 22)
+
+            AvafliV2PillButton(accent: accent, title: visitMode ? "GOT IT - START EARNING" : "GOT IT - START MY STREAK") { onDone() }
+                .padding(.horizontal, 28)
+                .padding(.top, 20)
+                .padding(.bottom, 30)
+            // (2.9.5: the muted "Privacy choices" fine-print link is
+            // gone — the Privacy Policy links on the capture sentence
+            // and the legal rows keep the delete path findable, all
+            // routing into the in-app privacy webview.)
+        }
+    }
+
     var body: some View {
-        ZStack {
-            VStack(spacing: 12) {
-                AvafliV2Header(logoUrl: logoUrl, showsBack: true, onBack: onDone, onInfo: {}, onClose: onClose)
-                    .padding(.top, 18)
+        VStack(spacing: 12) {
+            AvafliV2Header(logoUrl: logoUrl, showsBack: true, onBack: onDone, onInfo: {}, onClose: onClose)
+                .padding(.top, 18)
 
-                Text("HOW IT WORKS")
-                    .font(AvafliV2Font.inter(26, .black))
-                    .kerning(-0.78)
-                    .foregroundColor(AvafliV2Color.gunmetal)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 39)
-                    .background(Color.white.opacity(0.5))
+            Text("HOW IT WORKS")
+                .font(AvafliV2Font.inter(26, .black))
+                .kerning(-0.78)
+                .foregroundColor(AvafliV2Color.gunmetal)
+                .frame(maxWidth: .infinity)
+                .frame(height: 39)
+                .background(Color.white.opacity(0.5))
 
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        item(number: "1", title: "ENTER ONCE",
-                             body: "Submit your email to receive \(day1Entries) entries instantly and start your streak.")
-                        item(number: "2", title: visitMode ? "KEEP VISITING" : "VISIT EVERY DAY",
-                             body: visitMode
-                                ? "Simply open the app whenever you like. Your entries are added automatically—no forms or extra steps."
-                                : "Simply open the app each day. Your entries are added automatically—no forms or extra steps.")
-                        item(number: "3", title: "KEEP YOUR STREAK GROWING",
-                             body: visitMode
-                                ? "Earn more entries with every visit. The more you come back, the bigger your rewards!"
-                                : "Earn more entries with every consecutive visit. The longer your streak, the bigger your daily rewards!")
-                    }
-                    .padding(.horizontal, 26)
-
-                    Text(visitMode
-                        ? "Every visit counts - your streak never resets."
-                        : "Don’t miss a day - your streak resets if you do.")
-                        .font(AvafliV2Font.inter(20, .bold))
-                        .kerning(-0.6)
-                        .foregroundColor(.white)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                        .padding(.top, 22)
-
-                    AvafliV2PillButton(accent: accent, title: "GOT IT - START MY STREAK") { onDone() }
-                        .padding(.horizontal, 28)
-                        .padding(.top, 20)
-                        .padding(.bottom, 30)
-                    // (2.9.5: the muted "Privacy choices" fine-print link is
-                    // gone — the Privacy Policy links on the capture sentence
-                    // and the legal rows keep the delete path findable, all
-                    // routing into the in-app privacy webview.)
+            // 3.3.9: content-sized like the dashboard (3.3.4). ViewThatFits
+            // (iOS 16+) lays the steps, tagline and button out at their
+            // natural height when they fit under the drawer cap — so the
+            // view, and the drawer around it, is exactly as tall as its
+            // content — and falls back to a ScrollView that takes what is
+            // left on a shorter screen. iOS 15 keeps the always-scrolling body.
+            if #available(iOS 16.0, *) {
+                ViewThatFits(in: .vertical) {
+                    scrollBody.fixedSize(horizontal: false, vertical: true)
+                    ScrollView(showsIndicators: false) { scrollBody }
                 }
+            } else {
+                ScrollView(showsIndicators: false) { scrollBody }
             }
         }
-        .background(AvafliV2Color.panel.ignoresSafeArea())
+        // 3.3.9: the same gunmetal as the dashboard drawer. The near-black
+        // panel colour read as a different surface when the two screens
+        // swapped; `panel` is for inner cards.
+        .background(AvafliV2Color.gunmetal.ignoresSafeArea())
     }
 
     private func item(number: String, title: String, body: String) -> some View {
@@ -1194,7 +1286,7 @@ struct AvafliV2OptOutDialog: View {
                     }
                     .padding(.top, 4)
 
-                    Button(action: { optOut.cancel() }) {
+                    Button(action: { HapticEngine.play(.textButtonTap); optOut.cancel() }) {
                         Text(AvafliV2Strings.optOutCancel)
                             .font(AvafliV2Font.inter(14))
                             .foregroundColor(AvafliV2Color.textTertiary)
@@ -1254,6 +1346,8 @@ struct AvafliV2CodeEntryView: View {
     var headline: String = "CHECK YOUR EMAIL"
     var subtitle: String? = nil
     let isVerifying: Bool
+    /// 3.4.0: a "Send a new code" round-trip in flight (dims the resend line).
+    var isResending: Bool = false
     let errorText: String?
     let onSubmit: (String) -> Void
     let onResend: () -> Void
@@ -1261,23 +1355,43 @@ struct AvafliV2CodeEntryView: View {
     let onClose: () -> Void
     /// Prize-claim email-ownership step only (3.2.0); nil everywhere else.
     var claim: AvafliV2ClaimCodeExtras? = nil
+    /// Tests: show the "Paste code" shortcut without a clipboard. Never set
+    /// by the experience.
+    var forcesPasteShortcut = false
 
     @State private var code = ""
+    /// The six digits handed to onSubmit; nil once the field is cleared. The
+    /// auto-submit fires exactly once per entry, and the field is held at
+    /// this value while the check is in flight.
+    @State private var submittedCode: String? = nil
+    @State private var clipboardHasCode = false
+    @State private var clipboardNote: String? = nil
+    @State private var clipboardNoteToken = 0
     @FocusState private var codeFocused: Bool
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let codeAnchor = "avafli-code-field"
+    /// How long "No code on the clipboard" stays.
+    static let clipboardNoteDuration: TimeInterval = 2.5
 
     private var resolvedSubtitle: String {
         subtitle ?? "This email is already part of an Avafli streak. Enter the 6-digit code we sent to \(email) to pick it up on this device."
     }
 
+    private var busy: AvafliV2CodeEntry.BusyState {
+        .resolve(isVerifying: isVerifying, isResending: isResending)
+    }
+
+    private var showsPasteShortcut: Bool { forcesPasteShortcut || clipboardHasCode }
+
     var body: some View {
-        ZStack(alignment: .top) {
-            // 2.9.3: flat dark background — same as the capture screen and
-            // streak dashboard (gunmetal), replacing the last remaining blue
-            // radial top glow (Ryan: gone from EVERY screen).
-            AvafliV2Color.gunmetal.ignoresSafeArea()
+            // 3.3.11: content-sized the same way as the capture screen (one
+            // ScrollView, natural height reported to the drawer, keyboard
+            // padding grows it towards the cap) — the code screen was the
+            // last full-height drawer with a void under "Send a new code".
+            // Inside the winner claim flow the drawer stays fixed and this
+            // page simply sits at its top.
             ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 18) {
@@ -1311,18 +1425,25 @@ struct AvafliV2CodeEntryView: View {
                             .font(AvafliV2Font.inter(22, .bold))
                             .foregroundColor(AvafliV2Color.gunmetal)
                             .keyboardType(.numberPad)
-                            .textContentType(.oneTimeCode)   // keyboard offers the code from Mail
+                            .textContentType(.oneTimeCode)   // keyboard offers the code from Mail / Messages
                             .multilineTextAlignment(.center)
                             .focused($codeFocused)
                             .padding(.horizontal, 20)
                             .frame(height: 54)
                             .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                            // 3.4.0: while the check runs the field ignores
+                            // taps and any edit is undone (below) — rather than
+                            // .disabled, which would drop the keyboard.
+                            .allowsHitTesting(busy.fieldAcceptsInput)
+                            .opacity(busy.fieldAcceptsInput ? 1 : 0.7)
                             .id(Self.codeAnchor)
                             .onChange(of: code) { newValue in
-                                let digits = newValue.filter(\.isNumber)
-                                if digits.count > 6 { code = String(digits.prefix(6)) }
-                                if digits.count == 6 && !isVerifying { onSubmit(String(digits.prefix(6))) }
+                                codeChanged(newValue)
                             }
+
+                        if showsPasteShortcut || clipboardNote != nil {
+                            pasteShortcut
+                        }
 
                         if let claim {
                             claimSendStatus(claim)
@@ -1344,17 +1465,23 @@ struct AvafliV2CodeEntryView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        AvafliV2PillButton(accent: accent, title: "VERIFY", isLoading: isVerifying) {
-                            let digits = code.filter(\.isNumber)
-                            if digits.count == 6 { onSubmit(digits) }
+                        // 3.4.0: busy = spinner + CHECKING…, dimmed, not tappable.
+                        AvafliV2PillButton(
+                            accent: accent,
+                            title: "VERIFY",
+                            isLoading: busy.verifyBusy,
+                            busyTitle: AvafliV2Strings.codeChecking
+                        ) {
+                            let digits = AvafliV2CodeEntry.normalizeTyped(code)
+                            if digits.count == AvafliV2CodeEntry.codeLength { submit(digits) }
                         }
-                        .disabled(isVerifying)
+                        .disabled(busy.verifyBusy)
 
                         if let claim {
                             claimResend(claim)
                             claimHelpLine
                         } else {
-                            Button(action: onResend) {
+                            Button(action: { HapticEngine.play(.textButtonTap); onResend() }) {
                                 // Two-tone: the question reads as copy, the underlined
                                 // action reads as a control.
                                 (Text("Didn't get it? ")
@@ -1364,24 +1491,29 @@ struct AvafliV2CodeEntryView: View {
                                     .fontWeight(.bold)
                                     .underline())
                                     .font(AvafliV2Font.inter(14))
+                                    .opacity(busy.resendDisabled ? 0.45 : 1)
                             }
+                            .disabled(busy.resendDisabled)
                         }
                     }
                     .padding(.horizontal, 22)
                     .onChange(of: claim?.clearCount ?? 0) { _ in
                         // Wrong or dead code: empty the field, keep the keyboard.
-                        code = ""
-                        codeFocused = true
+                        clearField()
+                    }
+                    .onChange(of: errorText) { newValue in
+                        // 3.4.0: a wrong code empties the field so the next
+                        // digits start fresh; the error copy stays.
+                        if newValue != nil { clearField() }
                     }
 
-                    Spacer(minLength: 40)
-
                     // Same legal footer as the capture screen — one consent flow,
-                    // one footer; without it the sheet trails off into a void.
+                    // one footer. 3.3.11: it sits under the resend line (the
+                    // stack's 18pt gap) instead of at the bottom of a 60%-of-
+                    // screen floor with a void in between.
                     AvafliV2LegalLinks(rulesUrl: rulesUrl, showPoweredBy: true)
                         .padding(.bottom, 24)
                 }
-                .frame(minHeight: UIScreen.main.bounds.height * 0.6)
                 // Keyboard-aware: field, VERIFY pill, and resend link all stay
                 // reachable with the number pad up.
                 .avafliKeyboardAvoiding()
@@ -1395,6 +1527,109 @@ struct AvafliV2CodeEntryView: View {
                 }
             }
             }
+            // 2.9.3: flat dark background — same as the capture screen and
+            // streak dashboard (gunmetal), replacing the last remaining blue
+            // radial top glow (Ryan: gone from EVERY screen).
+            .background(AvafliV2Color.gunmetal)
+            .onAppear {
+                // 3.4.0: focused from the first frame so the keyboard — and
+                // its one-time-code suggestion — is up without a tap.
+                codeFocused = true
+                refreshClipboard()
+            }
+            .onChange(of: scenePhase) { phase in
+                // Back from Mail with the code copied: offer it.
+                if phase == .active { refreshClipboard() }
+            }
+    }
+
+    // MARK: 3.4.0 — typing, pasting, the shortcut
+
+    private func codeChanged(_ newValue: String) {
+        // Held at the submitted code while the check runs: the keyboard stays
+        // up (no .disabled) but nothing typed lands.
+        if isVerifying, let submittedCode, newValue != submittedCode {
+            code = submittedCode
+            return
+        }
+        // Digits only, six at most. "123 456" pasted into the field → 123456.
+        // The corrected value comes back through this onChange and submits.
+        let normalized = AvafliV2CodeEntry.normalizeTyped(newValue)
+        if normalized != newValue {
+            code = normalized
+            return
+        }
+        guard normalized.count == AvafliV2CodeEntry.codeLength, !isVerifying, submittedCode == nil else { return }
+        submit(normalized)
+    }
+
+    private func submit(_ digits: String) {
+        guard !isVerifying else { return }
+        submittedCode = digits
+        onSubmit(digits)
+    }
+
+    private func clearField() {
+        submittedCode = nil
+        code = ""
+        codeFocused = true
+    }
+
+    private func refreshClipboard() {
+        AvafliV2CodeEntry.clipboardMayHoldCode { found in
+            clipboardHasCode = found
+        }
+    }
+
+    /// "Paste code" under the field — only when the clipboard holds a number
+    /// (checked without reading it, so no paste banner until the tap). Tapping
+    /// reads the clipboard, takes the six digits, fills and submits; with no
+    /// usable code the line briefly reads "No code on the clipboard".
+    private var pasteShortcut: some View {
+        Group {
+            if let clipboardNote {
+                Text(clipboardNote)
+                    .font(AvafliV2Font.inter(13))
+                    .foregroundColor(.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
+            } else {
+                Button(action: pasteFromClipboard) {
+                    Text(AvafliV2Strings.pasteCode)
+                        .font(AvafliV2Font.inter(13, .bold))
+                        .foregroundColor(Color(red: 0.5, green: 0.69, blue: 1.0))
+                        .underline()
+                }
+                .buttonStyle(.plain)
+                .disabled(!busy.fieldAcceptsInput)
+                .opacity(busy.fieldAcceptsInput ? 1 : 0.45)
+            }
+        }
+        .frame(height: 18)
+    }
+
+    private func pasteFromClipboard() {
+        HapticEngine.play(.textButtonTap)
+        guard !isVerifying else { return }
+        if let extracted = AvafliV2CodeEntry.extractCode(from: UIPasteboard.general.string ?? "") {
+            clipboardNote = nil
+            code = extracted
+            // Submit here rather than from onChange: it does not fire for an
+            // unchanged value (the same code already in the field), and when
+            // it does fire next pass it sees submittedCode set and stays quiet.
+            submittedCode = nil
+            submit(extracted)
+        } else {
+            showClipboardNote(AvafliV2Strings.noCodeOnClipboard)
+        }
+    }
+
+    private func showClipboardNote(_ text: String) {
+        clipboardNoteToken += 1
+        let token = clipboardNoteToken
+        withAnimation(.easeInOut(duration: 0.15)) { clipboardNote = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.clipboardNoteDuration) {
+            guard token == clipboardNoteToken else { return }
+            withAnimation(.easeInOut(duration: 0.15)) { clipboardNote = nil }
         }
     }
 
@@ -1420,7 +1655,7 @@ struct AvafliV2CodeEntryView: View {
                         .foregroundColor(AvafliV2Color.errorRed)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button(action: claim.onRetrySend) {
+                    Button(action: { HapticEngine.play(.textButtonTap); claim.onRetrySend() }) {
                         Text(AvafliV2Strings.claimCodeRetry)
                             .font(AvafliV2Font.inter(13, .bold))
                             .foregroundColor(Color(red: 0.5, green: 0.69, blue: 1.0))
@@ -1445,7 +1680,7 @@ struct AvafliV2CodeEntryView: View {
         TimelineView(.periodic(from: Date(), by: 1)) { _ in
             let remaining = claim.resendSecondsRemaining(at: claim.now())
             let sending = claim.sendStatus == .sending
-            Button(action: onResend) {
+            Button(action: { HapticEngine.play(.textButtonTap); onResend() }) {
                 if remaining > 0 {
                     Text(AvafliV2Strings.claimCodeResendCountdown(seconds: remaining))
                         .font(AvafliV2Font.inter(14))
@@ -1461,7 +1696,7 @@ struct AvafliV2CodeEntryView: View {
                         .opacity(sending ? 0.45 : 1)
                 }
             }
-            .disabled(remaining > 0 || sending)
+            .disabled(remaining > 0 || sending || busy.resendDisabled)
         }
     }
 
@@ -1469,6 +1704,7 @@ struct AvafliV2CodeEntryView: View {
     /// the inbox itself is the problem.
     private var claimHelpLine: some View {
         Button {
+            HapticEngine.play(.textButtonTap)
             if let url = URL(string: AvafliV2Strings.claimCodeHelpMailto) { openURL(url) }
         } label: {
             (Text(AvafliV2Strings.claimCodeHelp)
@@ -1483,12 +1719,64 @@ struct AvafliV2CodeEntryView: View {
     }
 }
 
-// MARK: - Drawer height (3.3.4)
+// MARK: - Drawer height (3.3.4 / 3.3.11)
 
-/// Fixed `cap` for every screen except the dashboard, which is content-sized
-/// up to `cap` (iOS 16+; iOS 15 keeps the fixed height). NOTE: `.frame(maxHeight:)`
-/// is NOT usable for this — it stretches a flexible child up to the max, the
-/// way `.frame(maxWidth: .infinity)` does — hence the Layout below.
+/// 3.3.11: the one drawer sizing rule, kept pure so it is unit-testable.
+/// Every screen is content-sized (min(content, cap)) except the winner claim
+/// flow — its stepped form slides absolutely-positioned pages and needs a
+/// definite height, and its splash / share pages are built around Spacers —
+/// and whenever the in-experience legal webview sheet is up over the drawer.
+enum AvafliV2DrawerSizing {
+    /// The centred status screens (nothing to show / region / session /
+    /// connection) have little content; this floor keeps them a credible
+    /// drawer rather than a strip. Same value as the web SDK's `min-height`.
+    static let statusFloor: CGFloat = 300
+
+    /// The glide between two screens' heights: 0.32s ease-out, the web SDK's
+    /// `height 0.32s cubic-bezier(0.2, 0.8, 0.3, 1)`. Not applied under
+    /// Reduce Motion.
+    static let heightAnimation: Animation = .easeOut(duration: 0.32)
+
+    static func isContentSized(state: AvafliExperienceViewModel.State, legalSheetPresented: Bool) -> Bool {
+        if legalSheetPresented { return false }
+        if case .winnerClaim = state { return false }
+        return true
+    }
+
+    /// A value that changes exactly when the drawer may want a new height:
+    /// the screen (by case, not by associated values) and the legal sheet.
+    static func layoutKey(state: AvafliExperienceViewModel.State, legalSheetPresented: Bool) -> String {
+        let screen: String
+        switch state {
+        case .loading: screen = "loading"
+        case .noActiveGiveaway: screen = "noActiveGiveaway"
+        case .emailCapture: screen = "emailCapture"
+        case .codeEntry: screen = "codeEntry"
+        case .emailVerification: screen = "emailVerification"
+        case .adoptionReentry: screen = "adoptionReentry"
+        case .streak: screen = "streak"
+        case .milestoneCelebration: screen = "milestoneCelebration"
+        case .dailyConfirmed: screen = "dailyConfirmed"
+        case .completed: screen = "completed"
+        case .howItWorks: screen = "howItWorks"
+        case .winnerClaim: screen = "winnerClaim"
+        case let .error(error):
+            switch error {
+            case .geoBlocked: screen = "error.geoBlocked"
+            case .authenticationRequired: screen = "error.authenticationRequired"
+            case .network: screen = "error.network"
+            default: screen = "error"
+            }
+        }
+        return legalSheetPresented ? screen + "|legal" : screen
+    }
+}
+
+/// Content-sized up to `cap` (iOS 16+; iOS 15 keeps the fixed height), or the
+/// fixed `cap` for the screens that need a definite height. NOTE:
+/// `.frame(maxHeight:)` is NOT usable for this — it stretches a flexible
+/// child up to the max, the way `.frame(maxWidth: .infinity)` does — hence
+/// the Layout below.
 struct AvafliV2DrawerHeight: ViewModifier {
     let cap: CGFloat
     let contentSized: Bool
@@ -1502,18 +1790,24 @@ struct AvafliV2DrawerHeight: ViewModifier {
     }
 }
 
-/// Proposes `cap` to its single child and sizes itself to min(child, cap):
-/// the dashboard (ViewThatFits body + pinned footer) answers with its natural
-/// height when that fits, or fills the cap and scrolls when it does not.
+/// Sizes itself to min(child's natural height, cap) and places the child at
+/// exactly that height. The natural height is measured with NO height
+/// proposed (3.3.11): a plain ScrollView then answers with its content's
+/// height (what `.fixedSize()` relies on), so the capture and code screens
+/// can keep one stable ScrollView — a TextField re-created by a ViewThatFits
+/// swap would drop the keyboard mid-edit — and still report their content
+/// height; the dashboard's ViewThatFits body answers with its natural
+/// branch. When the content is taller than the cap the child is placed at
+/// the cap and scrolls.
 @available(iOS 16.0, *)
 struct AvafliV2CapHeight: Layout {
     let cap: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let child = subviews.first else { return .zero }
-        let height = min(proposal.height ?? cap, cap)
-        let size = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
-        return CGSize(width: proposal.width ?? size.width, height: min(size.height, height))
+        let limit = min(proposal.height ?? cap, cap)
+        let natural = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? natural.width, height: min(natural.height, limit))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

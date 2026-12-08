@@ -74,7 +74,10 @@ struct AvafliV2Header: View {
     }
 
     private func circleButton<Content: View>(action: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
-        Button(action: action) {
+        Button {
+            HapticEngine.play(.iconButtonTap)
+            action()
+        } label: {
             content()
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(AvafliV2Color.deepCharcoal))
@@ -105,6 +108,11 @@ struct AvafliV2PrizeCard: View {
     /// drawn as one muted line directly under the prize headline. Nil (every
     /// exclusive giveaway) draws nothing and leaves the card pixel-identical.
     var sponsorDisclosure: String? = nil
+    /// 3.3.9 — publisher art that already says what the prize is can drop the
+    /// headline band: the card is then the stats strip + the whole 3:1 image.
+    /// Only honoured with publisher art; the bundled default art always keeps
+    /// its headline. The caller never sets this while a sponsor line must show.
+    var hideHeadline = false
 
     /// Cash prizes render Joe's right-aligned "WIN $1,000 / CASH PRIZE" lockup;
     /// other prizes render "Win a {Prize}" + "$X.00 VALUE!".
@@ -129,7 +137,9 @@ struct AvafliV2PrizeCard: View {
                     .aspectRatio(3, contentMode: .fit)
                     .overlay(hero)
                     .clipped()
-                headline
+                if !hideHeadline {
+                    headline
+                }
             }
             .background(Color.black)
             .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -704,7 +714,7 @@ struct AvafliV2NoticeBanner: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let retryTitle {
-                    Button(action: onRetry) {
+                    Button(action: { HapticEngine.play(.textButtonTap); onRetry() }) {
                         Text(retryTitle)
                             .font(AvafliV2Font.inter(13, .bold))
                             .foregroundColor(Color(red: 0.5, green: 0.69, blue: 1.0))
@@ -714,7 +724,7 @@ struct AvafliV2NoticeBanner: View {
                 }
             }
             Spacer(minLength: 0)
-            Button(action: onDismiss) {
+            Button(action: { HapticEngine.play(.iconButtonTap); onDismiss() }) {
                 Image(systemName: "xmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.white.opacity(0.6))
@@ -744,28 +754,49 @@ struct AvafliV2PillButton: View {
     let accent: Color
     let title: String
     var isLoading = false
+    /// 3.4.0: when set, the busy pill reads "<spinner> BUSY TITLE" and dims to
+    /// the disabled opacity, so it looks as un-tappable as it is (the code
+    /// screen's "CHECKING…"). Nil keeps the bare spinner.
+    var busyTitle: String? = nil
     let action: () -> Void
 
+    /// Same value as the disabled pill on the email form and claim steps.
+    static let disabledOpacity: Double = 0.5
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            // 3.4.0: every pill taps back. On the gesture, before the work.
+            HapticEngine.play(.pillTap)
+            action()
+        } label: {
             ZStack {
-                if isLoading {
+                if isLoading, let busyTitle {
+                    HStack(spacing: 12) {
+                        ProgressView().tint(.white)
+                        label(busyTitle)
+                    }
+                } else if isLoading {
                     ProgressView().tint(.white)
                 } else {
-                    Text(title)
-                        .font(AvafliV2Font.inter(24, .heavy))
-                        .kerning(-0.72)
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                    label(title)
                 }
             }
             .frame(maxWidth: .infinity)
             .frame(height: 60)
             .background(Capsule().fill(accent))
+            .opacity(isLoading && busyTitle != nil ? Self.disabledOpacity : 1)
         }
         .buttonStyle(.plain)
         .disabled(isLoading)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(AvafliV2Font.inter(24, .heavy))
+            .kerning(-0.72)
+            .foregroundColor(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 }
 
@@ -799,6 +830,7 @@ struct AvafliV2LegalLinks: View {
 
     @ViewBuilder private func link(_ title: String, url: String?) -> some View {
         Button {
+            HapticEngine.play(.textButtonTap)
             if let url, let u = URL(string: url) { openURL(u) }
         } label: {
             Text(title)

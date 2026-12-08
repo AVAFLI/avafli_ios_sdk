@@ -11,7 +11,7 @@ import SwiftUI
 public enum AvafliConstants {
     /// Single source of truth for the SDK version. Format: `<major>.<minor>.<patch>`; the
     /// release git tag is `v` + this value, and the latest CHANGELOG entry must match.
-    public static let sdkVersion = "3.3.6"
+    public static let sdkVersion = "3.4.4"
     public static let platformOS = "iOS"
 
     // Hardcoded privacy policy URL — consistent across all publishers.
@@ -76,6 +76,11 @@ public struct AvafliConfiguration {
     /// When the SDK may open the experience on its own. Default `.always`
     /// (unchanged behavior). See `AvafliAutoOpen`.
     public let autoOpen: AvafliAutoOpen
+    /// Whether the experience plays haptic feedback (3.4.0): a light tap on
+    /// buttons and links, a tick on checkboxes, success / error on a submitted
+    /// email or code, and the celebration pattern when the day's entries land.
+    /// Default `true`. `false` turns every pattern off; nothing else changes.
+    public let hapticsEnabled: Bool
 
     public init(
         apiKey: String,
@@ -83,7 +88,8 @@ public struct AvafliConfiguration {
         bundleId: String,
         user: AvafliUser,
         options: AvafliOptions = .init(),
-        autoOpen: AvafliAutoOpen = .always
+        autoOpen: AvafliAutoOpen = .always,
+        hapticsEnabled: Bool = true
     ) {
         self.apiKey = apiKey
         self.environment = environment
@@ -91,5 +97,6 @@ public struct AvafliConfiguration {
         self.user = user
         self.options = options
         self.autoOpen = autoOpen
+        self.hapticsEnabled = hapticsEnabled
     }
 }

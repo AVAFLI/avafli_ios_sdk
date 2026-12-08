@@ -316,6 +316,56 @@ final class GiveawayConfigTests: XCTestCase {
         XCTAssertEqual(loaded?.sponsorDisclosure, "Sponsored by Avafli LLC")
     }
 
+    // MARK: - hidePrizeHeadline (3.3.9)
+
+    func testHidePrizeHeadlineDecodesTrue() throws {
+        let json = """
+        {
+            \(Self.baseGiveawayFields),
+            "prizeImageUrl": "https://cdn.example.com/banner.png",
+            "hidePrizeHeadline": true
+        }
+        """.data(using: .utf8)!
+        let config = try JSONDecoder().decode(GiveawayConfig.self, from: json)
+        XCTAssertEqual(config.hidePrizeHeadline, true)
+        XCTAssertEqual(config.prizeImageUrl, "https://cdn.example.com/banner.png")
+    }
+
+    func testHidePrizeHeadlineAbsentDecodesNil() throws {
+        let json = """
+        {
+            \(Self.baseGiveawayFields)
+        }
+        """.data(using: .utf8)!
+        let config = try JSONDecoder().decode(GiveawayConfig.self, from: json)
+        XCTAssertNil(config.hidePrizeHeadline, "absent flag → the headline is drawn as before")
+    }
+
+    func testHidePrizeHeadlineRoundTripsThroughStorage() throws {
+        let defaults = UserDefaults(suiteName: "test.giveaway.hideheadline")!
+        defaults.removePersistentDomain(forName: "test.giveaway.hideheadline")
+        defer { defaults.removePersistentDomain(forName: "test.giveaway.hideheadline") }
+        let storage = UserDefaultsStorage(defaults: defaults)
+
+        let config = GiveawayConfig(
+            id: "hh1", title: "Banner", prizeDescription: "Cash", prizeValue: 1000,
+            streakLadder: [10], doublingEnabled: false, maxDailyBaseEntries: 10,
+            rulesUrl: "https://r.com", startDate: "2026-12-01", endDate: "2026-12-31",
+            streakConfig: StreakConfigAPI(
+                weeklyResetDay: 1, monthlyResetDay: 1,
+                weeklyBonusThreshold: nil, weeklyBonusEntries: nil,
+                monthlyBonusThreshold: nil, monthlyBonusEntries: nil,
+                monthlyMilestones: nil
+            ),
+            prizeImageUrl: "https://cdn.example.com/banner.png",
+            hidePrizeHeadline: true
+        )
+        try storage.save(config, for: "test_giveaway")
+        let loaded: GiveawayConfig? = try storage.load(GiveawayConfig.self, for: "test_giveaway")
+        XCTAssertEqual(loaded?.hidePrizeHeadline, true)
+        XCTAssertEqual(loaded?.prizeImageUrl, "https://cdn.example.com/banner.png")
+    }
+
     // The claim block carries its own copy of the sponsor fields: the draw
     // clears the publisher's network pointer, so the winner's app has no
     // GiveawayConfig to borrow them from. The winner splash reads these.

@@ -1,5 +1,58 @@
 # Changelog
 
+## 3.4.4 — 2026-12-08
+
+(3.4.2 and 3.4.3 were web-only releases; iOS takes the web number.)
+
+### Fixed
+- **Consent checkboxes line up.** On the email capture screen the age-gate box and the marketing-consent box sat at different x positions: each row was shrink-wrapped and centred, so the short age line floated towards the middle while the wrapping marketing line hugged the left edge. Both rows are now full-width and leading-aligned, as on Android, Flutter and the web, and the whole row width is the tap target.
+
+
+## 3.4.1 — 2026-12-08
+
+### Fixed
+- **Winner splash and share line read the prize as a thing.** "You've won:" showed the Day-1 strip's "Win 15,000 GEMS" / "Win a Trip to Italy"; it now reads "15,000 GEMS", "A Trip to Italy", "An iPhone 16", "A $500 Amazon Gift Card" (cash keeps "$1,000.00 CASH PRIZE"), and the share line reads "I just won a $500 Amazon Gift Card in {app}!" / "I just won $1,000.00 in cash in {app}!" instead of "I just won Win …". A description typed with a leading "Win " ("Win a Trip to Italy") drops it everywhere, so the Day-1 strip no longer reads "Win Win a Trip…". New `AvafliV2PrizeText.prizeName`, `wonHeadline`, `wonShareText`; the Day-1 capture strip and prize card are unchanged.
+
+## 3.4.0 — 2026-12-08
+
+### Added
+- **Haptic feedback.** The experience now plays the patterns `HapticEngine` has carried since 2.x and nothing called: a light tap on every pill and CTA, on text links (Send a new code, Paste code, the legal links, how-it-works, back / cancel) and on the round icon buttons (close, ?, back); a selection tick on the checkboxes; success when an email or a 6-digit code is accepted and when the winner claim form is submitted; error on a wrong code, a failed submit or a failed resend; the celebration pattern (heavy, medium, success) when the day's entries land on the dashboard; a medium tap the first time the dashboard shows in a drawer open when there is nothing to celebrate (not on coming back from how-it-works, the legal pages or the claim flow). Taps fire on the gesture, before the network work. New `AvafliConfiguration.hapticsEnabled` (default `true`) turns every pattern off; nothing else changes. Devices without a Taptic Engine play nothing.
+- **"Paste code" on the code screen.** When the clipboard holds a number a small underlined "Paste code" link appears under the field — the check uses `UIPasteboard.hasStrings` and `detectPatterns`, so the clipboard is not read and no paste banner shows until the tap. Tapping reads it, takes the six digits (a six-digit run anywhere in the text, or "482 913" / "482-913" with the separators removed), fills the field and submits. With nothing usable the line reads "No code on the clipboard" for 2.5 seconds; it is not the error path. Re-checked when the screen appears and whenever the app comes back to the foreground, so copying the code from Mail and switching back offers it.
+
+### Changed
+- **Code screen while checking.** VERIFY shows a spinner and "CHECKING…", dims to the disabled opacity and ignores taps, so it no longer looks tappable mid-check. The field ignores taps and edits while the check runs but keeps the keyboard (not `.disabled`). "Send a new code" is dimmed and disabled while a check or a resend is in flight; a resend no longer puts VERIFY into its busy state (new `isResendingCode` beside `isVerifyingCode`).
+- **Typing and pasting the code.** Six digits submit exactly once per entry (a second submit needs the field cleared); "123 456" pasted straight into the field becomes 123456 and submits. A wrong code clears the field so the next digits start fresh; the error copy stays. The field is focused as the screen appears, so the keyboard and its one-time-code suggestion are up without a tap.
+- Applies to the adoption code, the adoption re-entry, the email-verification and the winner-claim code screens alike.
+
+### Docs
+- README, Getting Started, Code Examples, the API Reference and DocC carry version 3.4.0; `hapticsEnabled` is in the README configure snippet and the API Reference.
+
+## 3.3.11 — 2026-12-08
+
+3.3.10 was skipped so the iOS SDK carries the same number as the web SDK 3.3.11.
+
+### Changed
+- **One drawer height rule for every screen.** The drawer is now exactly as tall as its content, capped at 90% of the screen, on every screen: the loading skeleton, the email form, the check-your-email code screen, the dashboard, how-it-works and the status screens (nothing to show, region, session expired, connection), which get a 300pt floor so they read as a drawer rather than a strip. The dashboard (3.3.4) and how-it-works (3.3.9) had been moved over one at a time; the rest still took the fixed 90%, so the drawer changed height from screen to screen and the code screen had a void under "Send a new code". The winner claim flow (its stepped form slides pages and needs a definite height) and the drawer under the in-app legal page keep the fixed height. iOS 16+; iOS 15 keeps the fixed drawer. Mirrors web SDK 3.3.10 and 3.3.11.
+- **Legal lines under the form.** On the email form and the code screen the Official Rules / Privacy Policy lines and "Powered by" sit a few points under the button instead of being pushed to the bottom of a full-height drawer.
+- **The drawer glides between heights.** Moving from one screen to another animates the drawer height (0.32s ease-out) instead of snapping. Off when Reduce Motion is on. The slide-in on open is unchanged.
+- **Keyboard on the email and code screens.** While a field has focus the drawer grows towards the cap by the keyboard's height, so the field, the checkboxes and the button stay clear of the keys; the page scrolls when it has to. Closing the keyboard shrinks the drawer back to its content height. The screens keep one scroll view whatever their height, so focus is never lost mid-edit.
+
+### Docs
+- README, Getting Started, Code Examples and the API Reference carry version 3.3.11.
+
+## 3.3.9 — 2026-12-08
+
+3.3.7 and 3.3.8 were skipped so the iOS, web, Android and Flutter SDKs all carry the same version number from here on.
+
+### Added
+- **`hidePrizeHeadline` on the giveaway.** When an admin marks a giveaway's prize art as already carrying the prize text, the prize card drops the headline band under the image (the "WIN $X / CASH PRIZE" or "Win a … / $Y VALUE!" lockup). The card is then the stats strip and the whole 3:1 image. The band is kept whenever a sponsor-of-record line has to be shown, so the shared giveaway is unaffected, and the bundled default art always keeps its headline. The flag rides on the giveaway config the SDK already fetches and caches; no API change for publishers. Mirrors web SDK 3.3.8.
+
+### Changed
+- **How it works screen.** It now sits on the same gunmetal as the dashboard drawer (it was on the darker panel colour, which read as a different surface when the two screens swapped), and the drawer is sized to its content the way the dashboard has been since 3.3.4 — header, "HOW IT WORKS" strip, the three steps, tagline and button — instead of always 90% of the screen; a short phone hits the cap and the body scrolls (iOS 16+; iOS 15 keeps the fixed drawer). In visit mode the copy follows the streak mode throughout: step 1 ends "Every visit after that earns you more", step 3 is "KEEP COMING BACK" and the button reads "GOT IT - START EARNING" (steps 2 and 3 and the tagline already varied). Daily mode is unchanged. Mirrors web SDK 3.3.9.
+
+### Docs
+- README, Getting Started, Code Examples and the API Reference carry version 3.3.9.
+
 ## 3.3.6 — 2026-12-07
 
 ### Changed

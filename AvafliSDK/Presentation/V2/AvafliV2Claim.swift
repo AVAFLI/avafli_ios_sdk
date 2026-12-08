@@ -220,7 +220,7 @@ struct AvafliV2WinnerClaimFlow: View {
                 AvafliV2WinnerSplashView(
                     accent: accent,
                     logoUrl: logoUrl,
-                    prizeHeadline: AvafliV2PrizeText.stripHeadline(
+                    prizeHeadline: AvafliV2PrizeText.wonHeadline(
                         description: claim.prizeDescription,
                         value: Int(claim.prizeValue)
                     ),
@@ -304,8 +304,9 @@ struct AvafliV2WinnerClaimFlow: View {
     }
 
     /// "I just won {prize} in {app}!" — the share screen's prefilled line.
+    /// 3.4.1: "I just won a $500 Amazon Gift Card in …", not "…won Win a…".
     private var shareLine: String {
-        let prize = AvafliV2PrizeText.stripHeadline(
+        let prize = AvafliV2PrizeText.wonShareText(
             description: claim.prizeDescription,
             value: Int(claim.prizeValue)
         )
@@ -329,7 +330,7 @@ private struct AvafliClaimHeader: View {
                 .frame(maxWidth: 210)
             HStack {
                 Spacer()
-                Button(action: onClose) {
+                Button(action: { HapticEngine.play(.iconButtonTap); onClose() }) {
                     Image("avafli-close", bundle: .module)
                         .resizable().scaledToFit()
                         .frame(width: 12, height: 12)
@@ -437,7 +438,8 @@ struct AvafliV2WinnerSplashView: View {
                         .padding(.bottom, 8)
 
                     // Full-width white strip with the prize-derived headline
-                    // (same derivation as the Day-1 capture strip).
+                    // (3.4.1: the "won" form — "A Trip to Italy", not the
+                    // Day-1 strip's "Win a Trip to Italy").
                     VStack(spacing: 0) {
                         Text(prizeHeadline)
                             .font(AvafliV2Font.inter(28, .black))

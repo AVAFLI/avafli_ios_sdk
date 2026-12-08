@@ -88,7 +88,10 @@ struct AvafliClaimConsentRow: View {
     let text: Text
 
     var body: some View {
-        Button { isOn.toggle() } label: {
+        Button {
+            HapticEngine.play(.checkboxToggle)
+            isOn.toggle()
+        } label: {
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 5)
                     .fill(isOn ? accent : Color.white.opacity(0.07))

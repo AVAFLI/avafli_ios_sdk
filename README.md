@@ -13,7 +13,7 @@ ladder, branding and reminder schedules are managed from the
 [Avafli dashboard](https://sdk.avafli.com/dashboard) and change without an app
 release.
 
-Current version: **3.3.6** (`AvafliConstants.sdkVersion`). Full history in
+Current version: **3.4.4** (`AvafliConstants.sdkVersion`). Full history in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
@@ -53,13 +53,13 @@ The Swift module and SPM product are both named **`AvafliSDK`**. Swift Package M
 
 Xcode: **File → Add Package Dependencies…**, enter
 `https://github.com/AVAFLI/avafli_ios_sdk.git`, choose **Up to Next Major
-Version** from `3.3.6`, and add the `AvafliSDK` library to your app target.
+Version** from `3.4.4`, and add the `AvafliSDK` library to your app target.
 
 Or in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.3.6")
+    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.4.4")
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["AvafliSDK"])
@@ -95,7 +95,8 @@ Avafli.configure(AvafliConfiguration(
         logging: .debug,                           // .error (default) for release builds
         enablePushReminders: true                  // default; see §6
     ),
-    autoOpen: .always                              // default; .returningUsersOnly / .never — see §5
+    autoOpen: .always,                             // default; .returningUsersOnly / .never — see §5
+    hapticsEnabled: true                           // default; false turns off every haptic (3.4.0)
 ))
 ```
 
@@ -181,6 +182,21 @@ host app cannot erase a person's Avafli data.
 
 **Branding.** Logo, prize image and primary color come from the dashboard and
 update instantly on every install. There is nothing to set in code.
+
+**The code screen (3.4.0).** The field is focused as the screen appears, so
+the keyboard — and its one-time-code suggestion from Mail or Messages — is up
+without a tap. Typing or pasting six digits submits once; "123 456" pasted in
+becomes 123456. When the clipboard holds a number a small "Paste code" link
+appears under the field (the clipboard is not read, so no paste banner, until
+it is tapped). While the code is checked the pill shows a spinner and
+"CHECKING…", dims and ignores taps, the field holds the code and "Send a new
+code" is dimmed; a wrong code clears the field and keeps the error line.
+
+**Haptics (3.4.0).** Buttons and links tap back lightly, checkboxes tick, an
+accepted email or code plays the success pattern, a wrong code or failed submit
+the error pattern, and the day's entries landing on the dashboard the
+celebration pattern. `hapticsEnabled: false` in the configuration turns all of
+it off (§3). Nothing plays on devices without a Taptic Engine.
 
 Nothing in this section requires host-app code.
 
@@ -379,7 +395,7 @@ final class MyAnalyticsAdapter: AnalyticsAdapter {
 }
 ```
 
-Events the current (3.3.6) experience emits: `avafli_experience_opened`,
+Events the current (3.4.0) experience emits: `avafli_experience_opened`,
 `avafli_daily_entry_claimed`, `avafli_streak_milestone`, `avafli_badge_earned`,
 `avafli_winner_claim_shown`, `avafli_prize_claim_submitted`. The default
 adapter logs them to the Xcode console.

@@ -336,6 +336,11 @@ struct GiveawayConfig: Codable {
     /// for shared giveaways. Legally it MUST render wherever the prize is
     /// presented; absent → nothing is drawn and the layout is unchanged.
     let sponsorDisclosure: String?
+    /// 3.3.9 — `true` when the admin flagged the prize art as already carrying
+    /// the prize text, so the V2 prize card drops the headline band under the
+    /// image. Only ever sent as `true`, and only with a `prizeImageUrl` on a
+    /// non-network giveaway. Absent / `false` → the headline is drawn as before.
+    let hidePrizeHeadline: Bool?
 
     var isNetworkGiveaway: Bool { scope == "network" }
 
@@ -354,7 +359,8 @@ struct GiveawayConfig: Codable {
         streakConfig: StreakConfigAPI, milestones: [MilestoneConfigAPI]? = nil,
         prizeImageUrl: String? = nil,
         streakMode: String? = nil, latestWinner: GiveawayWinner? = nil,
-        scope: String? = nil, sponsorDisclosure: String? = nil
+        scope: String? = nil, sponsorDisclosure: String? = nil,
+        hidePrizeHeadline: Bool? = nil
     ) {
         self.id = id; self.title = title; self.prizeDescription = prizeDescription
         self.prizeValue = prizeValue; self.streakLadder = streakLadder
@@ -364,6 +370,7 @@ struct GiveawayConfig: Codable {
         self.prizeImageUrl = prizeImageUrl
         self.streakMode = streakMode; self.latestWinner = latestWinner
         self.scope = scope; self.sponsorDisclosure = sponsorDisclosure
+        self.hidePrizeHeadline = hidePrizeHeadline
     }
 }
 

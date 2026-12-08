@@ -308,6 +308,7 @@ public enum Avafli {
         launchAutoOpenPending = true
         // Register the bundled Inter/Oswald faces for the V2 experience.
         AvafliV2Font.registerIfNeeded()
+        HapticEngine.isEnabled = configuration.hapticsEnabled
         Logger.shared.level = configuration.options.logging
         Logger.shared.log("AvafliSDK configured for \(configuration.environment)")
 

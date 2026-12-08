@@ -1,4 +1,4 @@
-# Avafli iOS SDK — API Reference (3.3.6)
+# Avafli iOS SDK — API Reference (3.4.4)
 
 Every `public` symbol exported by the `AvafliSDK` module, taken from the source.
 Symbols are grouped by whether a host app is expected to call them.
@@ -160,6 +160,7 @@ public struct AvafliConfiguration {
     public let user: AvafliUser
     public let options: AvafliOptions
     public let autoOpen: AvafliAutoOpen
+    public let hapticsEnabled: Bool
 
     public init(
         apiKey: String,
@@ -167,7 +168,8 @@ public struct AvafliConfiguration {
         bundleId: String,
         user: AvafliUser,
         options: AvafliOptions = .init(),
-        autoOpen: AvafliAutoOpen = .always
+        autoOpen: AvafliAutoOpen = .always,
+        hapticsEnabled: Bool = true
     )
 }
 ```
@@ -180,6 +182,7 @@ public struct AvafliConfiguration {
 | `user` | yes | See `AvafliUser`; `.guest` when nobody is signed in |
 | `options` | — | Logging, analytics adapter, push reminders |
 | `autoOpen` | — | When the SDK may open the drawer by itself; default `.always` |
+| `hapticsEnabled` | — | Whether the experience plays haptic feedback (3.4.0): a light tap on buttons and links, a tick on checkboxes, success / error on a submitted email or code, the celebration pattern when the day's entries land. Default `true`; `false` turns every pattern off and changes nothing else |
 
 ---
 
@@ -379,7 +382,7 @@ public enum AvafliAnalyticsEvent {
 }
 ```
 
-What the current (3.3.6) experience actually sends to your adapter:
+What the current (3.4.0) experience actually sends to your adapter:
 
 | Event | When | Properties |
 | --- | --- | --- |
@@ -392,7 +395,7 @@ What the current (3.3.6) experience actually sends to your adapter:
 
 `avafli_registration`, `avafli_experience_closed`, `avafli_bonus_entry_claimed`
 and `avafli_prize_won` are defined as constants but are **not emitted** by the
-current (3.3.6) experience.
+current (3.4.0) experience.
 
 ---
 
@@ -430,7 +433,7 @@ Two members are only reachable here:
 
 ```swift
 public enum AvafliConstants {
-    public static let sdkVersion = "3.3.6"
+    public static let sdkVersion = "3.4.4"
     public static let platformOS = "iOS"
 }
 ```

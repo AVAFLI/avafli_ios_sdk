@@ -18,7 +18,7 @@ Avafli.configure(AvafliConfiguration(
 ))
 ```
 
-Requirements: iOS 15.0+, Xcode 15.0+, Swift 5.9+. Install with Swift Package Manager (`https://github.com/AVAFLI/avafli_ios_sdk.git`, from 3.3.5) — the only supported install since CocoaPods Trunk became read-only on 2 Dec 2026.
+Requirements: iOS 15.0+, Xcode 15.0+, Swift 5.9+. Install with Swift Package Manager (`https://github.com/AVAFLI/avafli_ios_sdk.git`, from 3.4.4) — the only supported install since CocoaPods Trunk became read-only on 2 Dec 2026.
 
 ## Topics
 

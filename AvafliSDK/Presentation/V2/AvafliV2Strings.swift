@@ -79,6 +79,12 @@ enum AvafliV2Strings {
     static let codeIncorrect = "That code didn't match. Check the email and try again."
     /// A failed resend keeps the code screen up with this inline error.
     static let resendFailed = "Couldn't send a new code. Check your connection and try again."
+    /// 3.4.0: the VERIFY pill while the code is being checked.
+    static let codeChecking = "CHECKING…"
+    /// 3.4.0: the shortcut under the field when the clipboard holds a number.
+    static let pasteCode = "Paste code"
+    /// 3.4.0: the brief note when the shortcut finds no six digits (not an error).
+    static let noCodeOnClipboard = "No code on the clipboard"
     /// Subtitle on the code screen when an ABANDONED adoption is re-staged
     /// (`adoptionPending` on the register response → restageAdoption re-sends
     /// a fresh code). The SDK never stored the typed email, so the copy names

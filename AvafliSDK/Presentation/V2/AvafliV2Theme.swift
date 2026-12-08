@@ -137,10 +137,23 @@ enum AvafliV2Asset {
 
 /// Shared prize-derived copy rules: cash prizes read "$1,000.00 CASH PRIZE";
 /// other prizes read "Win a {Description}" with an optional value line that is
-/// suppressed when the description already states the amount.
+/// suppressed when the description already states the amount. The winner
+/// splash and the share line use the "won" forms (3.4.1): "A Trip to Italy" /
+/// "a trip to Italy", never "Win a …".
 enum AvafliV2PrizeText {
     static func isCash(description: String) -> Bool {
         description.isEmpty || description.lowercased().contains("cash")
+    }
+
+    /// The prize's bare name: the description trimmed, with a leading "Win "
+    /// removed (case-insensitive) so a publisher who typed "Win a Trip to
+    /// Italy" never produces "Win Win a Trip…" or "You've won: Win a Trip…".
+    static func prizeName(_ description: String) -> String {
+        var name = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = name.range(of: #"^[Ww][Ii][Nn]\s+"#, options: .regularExpression) {
+            name.removeSubrange(range)
+        }
+        return name
     }
 
     /// "a" vs "an", keyed off the LEADING token: "$500 Amazon…" reads
@@ -148,7 +161,7 @@ enum AvafliV2PrizeText {
     /// vowel sound takes "an". No article ("") when the description is a COUNT
     /// ("5,000 Gems" → "Win 5,000 Gems") or already carries one ("A Trip…").
     static func article(for description: String) -> String {
-        let trimmed = description.trimmingCharacters(in: .whitespaces)
+        let trimmed = prizeName(description)
         let firstWord = trimmed.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
         if ["a", "an", "the"].contains(firstWord.lowercased()) { return "" }
         if firstWord.range(of: #"^[0-9][0-9,.]*\+?$"#, options: .regularExpression) != nil { return "" }
@@ -158,8 +171,9 @@ enum AvafliV2PrizeText {
 
     /// "Win a PlayStation 5" / "Win an iPhone" / "Win 5,000 Gems".
     static func winText(for description: String) -> String {
-        let a = article(for: description)
-        return a.isEmpty ? "Win \(description)" : "Win \(a) \(description)"
+        let name = prizeName(description)
+        let a = article(for: name)
+        return a.isEmpty ? "Win \(name)" : "Win \(a) \(name)"
     }
 
     /// Whether the "$X.00 VALUE!" line should render (redundant when the prize
@@ -176,6 +190,45 @@ enum AvafliV2PrizeText {
         isCash(description: description)
             ? "$\(value.formatted()).00 CASH PRIZE"
             : winText(for: description)
+    }
+
+    /// The winner splash's "You've won:" headline (3.4.1): cash keeps the
+    /// "$1,000.00 CASH PRIZE" lockup; other prizes read as the thing itself
+    /// with a capitalised article — "A Trip to Italy", "An iPhone 16",
+    /// "A $500 Amazon Gift Card" — or bare for counts ("15,000 GEMS") and
+    /// names that already carry an article ("A Trip to Italy" stays as typed).
+    static func wonHeadline(description: String, value: Int) -> String {
+        if isCash(description: description) { return "$\(value.formatted()).00 CASH PRIZE" }
+        let name = prizeName(description)
+        let a = article(for: name)
+        if !a.isEmpty { return "\(a.capitalized) \(name)" }
+        // "Win a Trip to Italy" → "a Trip to Italy": the name's own article
+        // leads the headline, so it takes a capital.
+        let firstWord = leadingWord(of: name)
+        if ["a", "an", "the"].contains(firstWord.lowercased()) {
+            return firstWord.capitalized + name.dropFirst(firstWord.count)
+        }
+        return name
+    }
+
+    /// The share line's object (3.4.1), for "I just won {this} in {app}!":
+    /// cash → "$1,000.00 in cash"; other → lowercase article + name
+    /// ("a $500 Amazon Gift Card", "an iPhone 16", "15,000 GEMS"). A name that
+    /// starts with A / An / The lowercases that first word ("a Trip to Italy").
+    static func wonShareText(description: String, value: Int) -> String {
+        if isCash(description: description) { return "$\(value.formatted()).00 in cash" }
+        let name = prizeName(description)
+        let a = article(for: name)
+        if !a.isEmpty { return "\(a) \(name)" }
+        let firstWord = leadingWord(of: name)
+        if ["a", "an", "the"].contains(firstWord.lowercased()) {
+            return firstWord.lowercased() + name.dropFirst(firstWord.count)
+        }
+        return name
+    }
+
+    private static func leadingWord(of name: String) -> String {
+        name.split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
     }
 }
 

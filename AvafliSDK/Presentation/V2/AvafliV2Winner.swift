@@ -15,7 +15,7 @@ struct AvafliV2WinnerBanner: View {
     let onTap: () -> Void
 
     var body: some View {
-        Button(action: onTap) {
+        Button(action: { HapticEngine.play(.pillTap); onTap() }) {
             HStack(spacing: 0) {
                 AvafliV2Asset.trophy
                     .resizable().scaledToFill()
@@ -125,7 +125,7 @@ struct AvafliV2WinnerModal: View {
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(accent, lineWidth: 2))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .overlay(alignment: .topTrailing) {
-            Button(action: onDismiss) {
+            Button(action: { HapticEngine.play(.iconButtonTap); onDismiss() }) {
                 Image("avafli-close", bundle: .module)
                     .resizable().scaledToFit()
                     .frame(width: 11, height: 11)

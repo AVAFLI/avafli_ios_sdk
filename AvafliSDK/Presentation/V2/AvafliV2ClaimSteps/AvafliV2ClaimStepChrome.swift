@@ -63,7 +63,10 @@ struct AvafliClaimStepHeader: View {
                 .frame(maxWidth: 210)
             HStack {
                 if showsBack {
-                    Button(action: onBack) {
+                    Button {
+                        HapticEngine.play(.iconButtonTap)
+                        onBack()
+                    } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(.white)
@@ -74,7 +77,10 @@ struct AvafliClaimStepHeader: View {
                     .accessibilityLabel("Back")
                 }
                 Spacer()
-                Button(action: onClose) {
+                Button {
+                    HapticEngine.play(.iconButtonTap)
+                    onClose()
+                } label: {
                     Image("avafli-close", bundle: .module)
                         .resizable().scaledToFit()
                         .frame(width: 12, height: 12)

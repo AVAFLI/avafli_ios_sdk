@@ -324,6 +324,10 @@ final class AvafliExperienceViewModel: ObservableObject {
 
     @Published var isSubmittingEmail = false
     @Published var isVerifyingCode = false
+    /// 3.4.0: a "Send a new code" round-trip in flight. Separate from
+    /// `isVerifyingCode` so a resend dims only the resend line and the field
+    /// stays editable; the two still exclude each other.
+    @Published var isResendingCode = false
     @Published var codeError: String?
 
     /// Soft email-verification affordance: `true` when the backend reported the
@@ -371,6 +375,38 @@ final class AvafliExperienceViewModel: ObservableObject {
     func revealClaim() {
         guard pendingRevealGrant != nil, !claimRevealed else { return }
         claimRevealed = true
+        // 3.4.0: the day's entries land — the celebration pattern. It is this
+        // open's dashboard moment; the medium tap below stays quiet after it.
+        dashboardRevealHapticPlayed = true
+        HapticEngine.play(.dailyClaimCelebration)
+    }
+
+    /// 3.4.0: the medium "dashboard reveal" tap has played for this drawer
+    /// open (or the celebration took its place). A fresh view model is made
+    /// for every `present()`, and `requestDismiss()` clears it too, so the
+    /// tap is once per open — never on coming back from how-it-works, the
+    /// legal sheet or the claim flow.
+    private(set) var dashboardRevealHapticPlayed = false
+
+    /// The rule, pure: the medium tap plays on the first dashboard mount of
+    /// the open, unless a staged celebration is about to take the moment.
+    static func playsDashboardRevealHaptic(alreadyPlayed: Bool, pendingReveal: Bool, revealed: Bool) -> Bool {
+        if alreadyPlayed { return false }
+        if pendingReveal && !revealed { return false }
+        return true
+    }
+
+    /// 3.4.0: the dashboard mounted. Called from the dashboard's onAppear
+    /// alongside `armCelebrationReveal()`.
+    @MainActor
+    func noteDashboardAppeared() {
+        guard Self.playsDashboardRevealHaptic(
+            alreadyPlayed: dashboardRevealHapticPlayed,
+            pendingReveal: pendingRevealGrant != nil,
+            revealed: claimRevealed
+        ) else { return }
+        dashboardRevealHapticPlayed = true
+        HapticEngine.play(.dashboardReveal)
     }
 
     /// Fires the celebration one frame after the dashboard mounts, making the
@@ -432,6 +468,7 @@ final class AvafliExperienceViewModel: ObservableObject {
 
     /// V2: close the whole experience (X buttons / GOT IT on the dashboard).
     func requestDismiss() {
+        dashboardRevealHapticPlayed = false
         NotificationCenter.default.post(name: .avafliCloseRequested, object: nil)
     }
 
@@ -928,6 +965,7 @@ final class AvafliExperienceViewModel: ObservableObject {
                 // re-trigger on the next open.
                 Avafli.clearAdoptionPending()
                 try? container.storage.remove(for: adoptionCodeSentAtKey)
+                await MainActor.run { HapticEngine.play(.codeVerified) }
                 // The inbox is proven and the backend has the email — record
                 // consent now (submitEmail no longer pre-saves the flag).
                 recordEmailConsent(
@@ -943,6 +981,7 @@ final class AvafliExperienceViewModel: ObservableObject {
                     // distinguishable failures for an expired code and a
                     // too-many-attempts lockout; everything else is a mismatch.
                     self.codeError = Self.codeErrorMessage(for: error)
+                    HapticEngine.play(.inputError)
                 }
             }
         }
@@ -984,12 +1023,12 @@ final class AvafliExperienceViewModel: ObservableObject {
     /// never fabricated or reset (the established pattern).
     func resendVerificationCode() {
         guard case let .codeEntry(email) = state, let consents = pendingConsents else { return }
-        guard !isVerifyingCode else { return }
-        isVerifyingCode = true
+        guard !isVerifyingCode, !isResendingCode else { return }
+        isResendingCode = true
         codeError = nil
         Task { [weak self] in
             guard let self else { return }
-            defer { Task { @MainActor in self.isVerifyingCode = false } }
+            defer { Task { @MainActor in self.isResendingCode = false } }
             do {
                 let response = try await container.network.send(
                     SubmitEmailRequest(
@@ -1019,6 +1058,7 @@ final class AvafliExperienceViewModel: ObservableObject {
                     // Keep the code screen up with an inline error — never
                     // navigate away, so a failed resend can't strand the user.
                     self.codeError = AvafliV2Strings.resendFailed
+                    HapticEngine.play(.inputError)
                 }
             }
         }
@@ -1030,21 +1070,25 @@ final class AvafliExperienceViewModel: ObservableObject {
     /// code screen stays up throughout; failures show inline.
     @MainActor
     func resendRestagedAdoption() {
-        guard !isVerifyingCode else { return }
-        isVerifyingCode = true
+        guard !isVerifyingCode, !isResendingCode else { return }
+        isResendingCode = true
         codeError = nil
         Task { [weak self] in
             guard let self else { return }
-            defer { Task { @MainActor in self.isVerifyingCode = false } }
+            defer { Task { @MainActor in self.isResendingCode = false } }
             do {
                 let response = try await container.network.send(RestageAdoptionRequest())
                 if response.sent { markAdoptionCodeSent() }
                 await MainActor.run {
                     self.codeError = response.sent ? nil : AvafliV2Strings.resendFailed
+                    if !response.sent { HapticEngine.play(.inputError) }
                 }
             } catch {
                 Logger.shared.log("Restage adoption resend failed: \(error)", level: .error)
-                await MainActor.run { self.codeError = AvafliV2Strings.resendFailed }
+                await MainActor.run {
+                    self.codeError = AvafliV2Strings.resendFailed
+                    HapticEngine.play(.inputError)
+                }
             }
         }
     }
@@ -1096,14 +1140,17 @@ final class AvafliExperienceViewModel: ObservableObject {
                             self.state = previous
                         }
                         self.showDashboardNotice(AvafliV2Strings.verifyEmailSuccess, showsRetry: false)
+                        HapticEngine.play(.codeVerified)
                     } else {
                         self.codeError = AvafliV2Strings.codeIncorrect
+                        HapticEngine.play(.inputError)
                     }
                 }
             } catch {
                 Logger.shared.log("Email verification code check failed: \(error)", level: .error)
                 await MainActor.run {
                     self.codeError = Self.codeErrorMessage(for: error)
+                    HapticEngine.play(.inputError)
                 }
             }
         }
@@ -1113,18 +1160,21 @@ final class AvafliExperienceViewModel: ObservableObject {
     /// a failed resend shows an inline error rather than stranding the user.
     @MainActor
     func resendEmailVerification() {
-        guard !isVerifyingCode else { return }
-        isVerifyingCode = true
+        guard !isVerifyingCode, !isResendingCode else { return }
+        isResendingCode = true
         codeError = nil
         Task { [weak self] in
             guard let self else { return }
-            defer { Task { @MainActor in self.isVerifyingCode = false } }
+            defer { Task { @MainActor in self.isResendingCode = false } }
             do {
                 _ = try await container.network.send(ResendEmailVerificationRequest())
                 await MainActor.run { self.codeError = nil }
             } catch {
                 Logger.shared.log("Resend email verification failed: \(error)", level: .error)
-                await MainActor.run { self.codeError = AvafliV2Strings.resendFailed }
+                await MainActor.run {
+                    self.codeError = AvafliV2Strings.resendFailed
+                    HapticEngine.play(.inputError)
+                }
             }
         }
     }
@@ -1164,6 +1214,7 @@ final class AvafliExperienceViewModel: ObservableObject {
                         self.pendingConsents = (ageConfirmed, marketingConsent)
                         self.codeError = nil
                         self.state = .codeEntry(email: email)
+                        HapticEngine.play(.emailSubmitted)
                     }
                     return
                 }
@@ -1182,9 +1233,11 @@ final class AvafliExperienceViewModel: ObservableObject {
                 // getActiveGiveaway refreshes it, which can be a session away).
                 recordEmailConsent(ageConfirmed: ageConfirmed, marketingConsent: marketingConsent)
                 Logger.shared.log("Email submitted to backend", level: .debug)
+                await MainActor.run { HapticEngine.play(.emailSubmitted) }
             } catch {
                 Logger.shared.log("Email submit to backend failed: \(error)", level: .error)
                 await MainActor.run {
+                    HapticEngine.play(.inputError)
                     if case AvafliError.geoBlocked = error {
                         self.state = .error(.geoBlocked)
                     } else if case AvafliError.authenticationRequired = error, self.hasRegistered {
@@ -1724,8 +1777,10 @@ final class AvafliExperienceViewModel: ObservableObject {
                     isConfirmingClaimCode = false
                     claimCodeNotice = .error(AvafliV2Strings.claimCodeMismatch(attemptsRemaining: nil))
                     claimCodeClearCount += 1
+                    HapticEngine.play(.inputError)
                     return
                 }
+                HapticEngine.play(.codeVerified)
                 // The rest of the session must not re-ask.
                 adoptClaimVerification(ClaimVerificationBlock(required: false), justSent: false)
                 claimCodeSendStatus = .idle
@@ -1758,6 +1813,7 @@ final class AvafliExperienceViewModel: ObservableObject {
     /// next: try again, ask for a new code, or write to the contact address.
     @MainActor
     private func handleClaimCodeFailure(_ error: Error, duringSend: Bool) async {
+        HapticEngine.play(.inputError)
         if let failure = error as? AvafliCallableFailure {
             switch failure.reason {
             case "code_mismatch":
@@ -1956,6 +2012,7 @@ final class AvafliExperienceViewModel: ObservableObject {
                 isSubmittingClaim = false
                 submittedClaimForm = form
                 preservedClaimForm = nil
+                HapticEngine.play(.claimFormSubmitted)
                 // Submitted: the normal once-per-day rule applies again.
                 Avafli.notePendingPrizeClaim(false)
                 // 2.9: the share step comes AFTER submit — the claim is safe,
