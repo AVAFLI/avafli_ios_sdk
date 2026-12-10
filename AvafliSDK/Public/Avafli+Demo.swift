@@ -68,6 +68,7 @@ public extension Avafli {
         let bundleId = configuration?.bundleId ?? ""
         UserDefaults.standard.removeObject(forKey: "winr_last_auto_present_\(bundleId)")
         UserDefaults.standard.removeObject(forKey: "winr_unregistered_impressions_\(bundleId)")
+        UserDefaults.standard.removeObject(forKey: "winr_last_drawer_seen_\(bundleId)")
     }
 }
 

@@ -106,6 +106,10 @@ public enum Avafli {
     /// When a pending prize claim was last put on screen, as seconds since
     /// 1970. Its own key — the daily mark is never used for this throttle.
     private static var lastClaimAutoPresentKey: String { "winr_last_claim_auto_present_\(configuration?.bundleId ?? "")" }
+    /// Local day ("yyyy-MM-dd") the drawer view was last reported to the
+    /// server (3.4.5). Saves a network call on later opens that day; the
+    /// server dedupes by the publisher's day regardless.
+    static var lastDrawerSeenKey: String { "winr_last_drawer_seen_\(configuration?.bundleId ?? "")" }
     /// SPKI (public-key) pins for the backend hosted on *.cloudfunctions.net.
     ///
     /// These are Google Trust Services CA pins (NOT leaf-cert pins): pinning the CA
@@ -585,6 +589,39 @@ public enum Avafli {
         UserDefaults.standard.set(dayString(Date()), forKey: lastAutoPresentKey)
     }
 
+    // MARK: - Drawer view reporting (3.4.5)
+
+    /// Whether today's drawer view still has to be reported (nothing stored,
+    /// or the stored mark is another day).
+    static func drawerViewReportDue(lastReportedDay: String?, today: String) -> Bool {
+        lastReportedDay != today
+    }
+
+    /// The drawer is on screen: tell the server once per local day. Fire and
+    /// forget — nothing the player sees depends on it, and a failure is
+    /// simply not marked so the next open tries again. Called from the
+    /// experience view controller's viewDidAppear (the UIKit truth for "on
+    /// screen"), not from the auto-open decision, so a publisher's own
+    /// present() and the auto-open count the same way.
+    static func reportDrawerShown(now: Date = Date()) {
+        guard let configuration = configuration else { return }
+        let today = dayString(now)
+        let defaults = UserDefaults.standard
+        let key = lastDrawerSeenKey
+        guard drawerViewReportDue(lastReportedDay: defaults.string(forKey: key), today: today) else { return }
+        let keychain = KeychainStorage()
+        guard keychain.loadToken() != nil else { return }   // not registered yet: the server could not file it anyway
+        let network = makeNetworkClient(configuration: configuration, keychain: keychain)
+        Task.detached(priority: .utility) {
+            do {
+                _ = try await network.send(RecordDrawerViewRequest())
+                defaults.set(today, forKey: key)
+            } catch {
+                Logger.shared.log("Drawer view not reported: \(error)", level: .debug)
+            }
+        }
+    }
+
     private static func dayString(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -665,6 +702,7 @@ public enum Avafli {
         defaults.removeObject(forKey: lastAutoPresentKey)
         defaults.removeObject(forKey: unregisteredImpressionsKey)
         defaults.removeObject(forKey: lastClaimAutoPresentKey)
+        defaults.removeObject(forKey: lastDrawerSeenKey)
         defaults.removeObject(forKey: "winr_marketing_consent")
         // Cached giveaway + a claim retry queued by the old session.
         defaults.removeObject(forKey: "winr.\(bundleId).giveaway")

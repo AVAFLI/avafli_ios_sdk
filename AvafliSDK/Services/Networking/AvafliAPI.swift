@@ -644,6 +644,27 @@ struct RegisterPushTokenResponse: Decodable {
     let success: Bool
 }
 
+// MARK: - Record Drawer View (3.4.5)
+
+/// The giveaway drawer is on the player's screen. The server counts one view
+/// per player per publisher day (its own dedupe), so this is safe to send
+/// whenever the drawer appears; the SDK still sends it at most once per local
+/// day to spare the network.
+struct RecordDrawerViewRequest: APIRequest {
+    typealias Response = RecordDrawerViewResponse
+
+    var path: String { "recordDrawerView" }
+    var method: String { "POST" }
+    var body: Data? {
+        try? JSONEncoder().encode(["data": [:] as [String: String]])
+    }
+}
+
+struct RecordDrawerViewResponse: Decodable {
+    let recorded: Bool?
+    let day: String?
+}
+
 // MARK: - Get Active Giveaway
 
 struct GetActiveGiveawayRequest: APIRequest {

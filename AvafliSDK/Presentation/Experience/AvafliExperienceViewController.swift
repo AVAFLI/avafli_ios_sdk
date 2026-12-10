@@ -59,6 +59,18 @@ final class AvafliExperienceViewController: UIViewController {
         dismiss(animated: true, completion: nil)
     }
 
+    /// Set once the first viewDidAppear has reported the drawer view, so a
+    /// legal sheet or claim flow presented on top and dismissed again does
+    /// not report a second time for the same presentation.
+    private var drawerViewReported = false
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !drawerViewReported else { return }
+        drawerViewReported = true
+        Avafli.reportDrawerShown()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         // Only a real dismissal — not a full-screen cover presented on top.

@@ -117,7 +117,7 @@ final class AvafliV2ClaimTests: XCTestCase {
         // No resolvable name → the old generic wording.
         XCTAssertTrue(
             AvafliClaimReviewView.likenessConsentText(publisherName: nil)
-                .hasPrefix("I authorize this app's publisher and its promotional partners")
+                .hasPrefix("I authorize the team behind this app and its promotional partners")
         )
     }
 

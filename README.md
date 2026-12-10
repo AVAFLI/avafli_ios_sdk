@@ -13,7 +13,7 @@ ladder, branding and reminder schedules are managed from the
 [Avafli dashboard](https://sdk.avafli.com/dashboard) and change without an app
 release.
 
-Current version: **3.4.4** (`AvafliConstants.sdkVersion`). Full history in
+Current version: **3.4.5** (`AvafliConstants.sdkVersion`). Full history in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Contents
@@ -53,13 +53,13 @@ The Swift module and SPM product are both named **`AvafliSDK`**. Swift Package M
 
 Xcode: **File → Add Package Dependencies…**, enter
 `https://github.com/AVAFLI/avafli_ios_sdk.git`, choose **Up to Next Major
-Version** from `3.4.4`, and add the `AvafliSDK` library to your app target.
+Version** from `3.4.5`, and add the `AvafliSDK` library to your app target.
 
 Or in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.4.4")
+    .package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.4.5")
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["AvafliSDK"])

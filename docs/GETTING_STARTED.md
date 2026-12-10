@@ -19,10 +19,10 @@ Module and SPM product are both named `AvafliSDK`. Swift Package Manager is the 
 
 **Swift Package Manager** — Xcode: *File → Add Package Dependencies…* →
 `https://github.com/AVAFLI/avafli_ios_sdk.git` → *Up to Next Major Version*
-from `3.4.4` → add `AvafliSDK` to your app target. Or:
+from `3.4.5` → add `AvafliSDK` to your app target. Or:
 
 ```swift
-.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.4.4")
+.package(url: "https://github.com/AVAFLI/avafli_ios_sdk.git", from: "3.4.5")
 ```
 
 ## 3. Configure

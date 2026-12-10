@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.5 — 2026-12-10
+
+### Added
+- **Drawer views are reported.** The first time the giveaway drawer is on screen each day, the SDK tells the backend (`recordDrawerView`, fire-and-forget, nothing the player sees waits on it). This lets the Avafli and publisher dashboards separate players who opened the app with the SDK loaded, players who actually saw the drawer, and players who entered — so a drawer placed where nobody scrolls no longer looks like players who saw it and declined. Sent at most once per local day per device; the server also counts one view per player per day in the publisher's time zone. No new permissions, no new data about the player beyond the timestamp.
+
 ## 3.4.4 — 2026-12-08
 
 (3.4.2 and 3.4.3 were web-only releases; iOS takes the web number.)

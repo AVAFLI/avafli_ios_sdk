@@ -56,7 +56,7 @@ struct AvafliClaimReviewView: View {
     /// The likeness/promo checkbox copy — names the actual publisher/app
     /// when known (2.9.3), falling back to the old generic wording.
     static func likenessConsentText(publisherName: String?) -> String {
-        let who = publisherName ?? "this app's publisher"
+        let who = publisherName ?? "the team behind this app"
         return "I authorize \(who) and its promotional partners to use my name, city, profile photo, and likeness for winner announcements and promotional purposes. (Optional)"
     }
 
