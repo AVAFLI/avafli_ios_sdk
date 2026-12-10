@@ -670,10 +670,20 @@ struct RecordDrawerViewResponse: Decodable {
 struct GetActiveGiveawayRequest: APIRequest {
     typealias Response = GetActiveGiveawayResponse
 
+    // 3.4.6: the open call names its build so the backend's per-week
+    // "players who opened the SDK" tally can be split by platform + version.
+    let platformOS: String = AvafliConstants.platformOS
+    let sdkVersion: String = AvafliConstants.sdkVersion
+
     var path: String { "getActiveGiveaway" }
     var method: String { "POST" }
     var body: Data? {
-        try? JSONEncoder().encode(["data": [:] as [String: String]])
+        try? JSONEncoder().encode([
+            "data": [
+                "platformOS": platformOS,
+                "sdkVersion": sdkVersion
+            ]
+        ])
     }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.6 — 2026-12-10
+
+### Changed
+- **Every open names its build.** `getActiveGiveaway` now sends `platformOS` and `sdkVersion` (the same two fields a daily claim has always sent). The Avafli dashboard’s "SDK version adoption" chart counts players who opened the SDK each week, by platform and version; builds before this one are counted from their check-ins only. Nothing the player sees changes; no new data about the player.
+
 ## 3.4.5 — 2026-12-10
 
 ### Added
