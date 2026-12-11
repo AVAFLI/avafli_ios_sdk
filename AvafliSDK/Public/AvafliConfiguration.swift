@@ -11,7 +11,7 @@ import SwiftUI
 public enum AvafliConstants {
     /// Single source of truth for the SDK version. Format: `<major>.<minor>.<patch>`; the
     /// release git tag is `v` + this value, and the latest CHANGELOG entry must match.
-    public static let sdkVersion = "3.4.6"
+    public static let sdkVersion = "3.4.7"
     public static let platformOS = "iOS"
 
     // Hardcoded privacy policy URL — consistent across all publishers.

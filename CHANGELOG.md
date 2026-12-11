@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.4.7 — 2026-12-11
+
+### Fixed
+- **A new player's name is no longer lost on first launch.** The user profile the app passes to `configure` (first name, last name, phone, the app's own user id) is now sent after device registration has finished, not in parallel with it. On a brand-new install there is no session until registration completes, so the profile sent alongside it was skipped and the player showed up with no name until their next launch. Nothing the player sees changes.
+
 ## 3.4.6 — 2026-12-10
 
 ### Changed

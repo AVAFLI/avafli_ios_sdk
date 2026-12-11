@@ -336,6 +336,12 @@ public enum Avafli {
         // sdk_version / platform (DAU/MAU); the mode only gates the drawer.
         registrationTask = Task {
             await runRegistration(configuration: configuration)
+            // The profile (name, phone, the publisher's user id) goes AFTER
+            // registration, never alongside it: on a first-ever install there
+            // is no token until registration mints one, so a profile sent in
+            // parallel was skipped for "no auth token" and the player's name
+            // was silently lost until the next launch (Dec 2026).
+            await submitUserProfileIfNeeded(user: configuration.user)
             markBooted()
             await MainActor.run { autoPresentIfEligible() }
             // Launch trigger for the offline retry queue: a pending same-day
@@ -369,10 +375,6 @@ public enum Avafli {
             }
         }
 
-        // Submit user profile (same as old setUser behavior)
-        Task {
-            await submitUserProfileIfNeeded(user: configuration.user)
-        }
     }
 
     // MARK: - Auto-present (V2 experience: open once per day on app open)
